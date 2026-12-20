@@ -13,8 +13,9 @@
  * `--test-call` holds the pick's test call alone. `--only 7` holds Call 7
  * alone, and `--only 1,7` Calls 1 and 7. `--muted` mutes the caller between
  * requests, as Mute does. `--speech <folder>` keeps the spoken requests
- * between runs. `--url <ws://…>` sends every voice to a stand-in instead. The folder gets one score, one transcript and one
- * protocol log for each voice, none of which holds a key.
+ * between runs. `--url <ws://…>` sends every voice to a stand-in instead. The folder gets one score, one transcript, one
+ * protocol log and one turns log (each call turn push, and each audio push's
+ * reply and base64 length) for each voice, none of which holds a key.
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -315,6 +316,7 @@ async function holdCall(
   script: SpokenCall,
   transcript: string[],
   usage: unknown[],
+  turnsLog: string[],
 ): Promise<RequestRecord[]> {
   const records: Spoken[] = [];
   const said = new VoiceWords(records);
@@ -390,11 +392,18 @@ async function holdCall(
     },
   });
 
+  const startedAt = Date.now();
+  turnsLog.push(`== ${script.name}`);
   const call = await service.start(
     { cardId: script.card },
     {
       onGone: () => {},
+      turns: true,
       hear: (live) => {
+        const t = Date.now() - startedAt;
+        if (live.kind === "turn") turnsLog.push(JSON.stringify({ t, turn: live.turn }));
+        else if (live.kind === "audio")
+          turnsLog.push(JSON.stringify({ t, audio: live.reply ?? null, pcm: live.pcm.length }));
         if (live.kind === "audio") {
           const playsAt = speaker.add(Buffer.from(live.pcm, "base64"));
           const record = records.at(-1);
@@ -485,6 +494,7 @@ async function replay(name: string): Promise<void> {
   const log = new ProtocolLog();
   const usage: unknown[] = [];
   const transcript: string[] = [];
+  const turnsLog: string[] = [];
   const records: RequestRecord[] = [];
   const problems: string[] = [];
   const models = modelsFor(voice, log, usage);
@@ -496,7 +506,7 @@ async function replay(name: string): Promise<void> {
       for (const script of calls) {
         transcript.push(`\n== ${script.name}`);
         try {
-          records.push(...(await holdCall(models, script, transcript, usage)));
+          records.push(...(await holdCall(models, script, transcript, usage, turnsLog)));
         } catch (error) {
           problems.push(`${script.name}: ${error instanceof Error ? error.message : "failed"}`);
         }
@@ -510,6 +520,7 @@ async function replay(name: string): Promise<void> {
   write("score.json", `${JSON.stringify(score, null, 2)}\n`);
   write("transcript.txt", `${transcript.join("\n")}\n`);
   write("protocol.log", `${log.lines.join("\n")}\n`);
+  write("turns.log", `${turnsLog.join("\n")}\n`);
   console.log(`${name}: test call ${JSON.stringify(testCall)}, ${records.length} requests held`);
 }
 
