@@ -31,7 +31,7 @@ source:
   "#a-step-that-waits-on-work":
     "0b054ac81962355a"
   "#closing-a-task":
-    "7c8ffc068dacebfc"
+    "6395c657616dec09"
 title: Tâches et équipiers
 description: Ce qu’est une tâche, comment elle passe de la réserve à terminée, où la suivre et comment orienter l’équipier qui s’en charge.
 ---
@@ -311,7 +311,8 @@ Infinitary n’ajoute à un changement fusionné aucun mot qui ferme un ticket, 
 La plupart des tâches se ferment d’elles-mêmes :
 
 - Fusionner son changement ferme la tâche.
-- **Abandonner** sur sa carte de fusion écarte le travail.
+- **Abandonner** sur sa carte de fusion demande confirmation avant de terminer la tâche sans fusion.
+  Votre travail reste enregistré.
 - **Terminé** sur une note qui répond à votre question la ferme comme traitée.
 
 Vous pouvez aussi en fermer une depuis sa carte :

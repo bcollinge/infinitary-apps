@@ -31,7 +31,7 @@ source:
   "#a-step-that-waits-on-work":
     "0b054ac81962355a"
   "#closing-a-task":
-    "7c8ffc068dacebfc"
+    "6395c657616dec09"
 title: Tareas y tripulantes
 description: Qué es una tarea, cómo pasa de pendiente a terminada, dónde seguirla y cómo orientar al tripulante que la hace.
 ---
@@ -311,7 +311,8 @@ Infinitary no añade a un cambio fusionado palabras que cierren una incidencia, 
 La mayoría de las tareas se cierran solas:
 
 - Fusionar su cambio cierra la tarea.
-- **Descartar** en su tarjeta de fusión abandona el trabajo.
+- **Descartar** en su tarjeta de fusión pide confirmación antes de terminar la tarea sin fusionar los cambios.
+  Tu trabajo queda guardado.
 - **Hecho** en una nota que responde tu pregunta la cierra como respondida.
 
 También puedes cerrar una desde su tarjeta:

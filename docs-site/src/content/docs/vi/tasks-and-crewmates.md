@@ -31,7 +31,7 @@ source:
   "#a-step-that-waits-on-work":
     "0b054ac81962355a"
   "#closing-a-task":
-    "7c8ffc068dacebfc"
+    "6395c657616dec09"
 title: Tác vụ và thủy thủ
 description: Tác vụ là gì, cách nó đi từ kho chờ đến xong, theo dõi nó ở đâu, và cách điều hướng thủy thủ đang làm nó.
 ---
@@ -311,7 +311,8 @@ Infinitary không thêm lời đóng nào vào một thay đổi đã gộp, nê
 Hầu hết các tác vụ tự đóng:
 
 - Gộp thay đổi của tác vụ sẽ đóng tác vụ.
-- **Hủy bỏ** trên thẻ gộp sẽ bỏ đi công việc.
+- **Hủy bỏ** trên thẻ gộp yêu cầu bạn xác nhận trước khi kết thúc tác vụ mà không gộp.
+  Công việc của bạn vẫn được lưu.
 - **Xong** trên một ghi chú trả lời câu hỏi của bạn sẽ đóng tác vụ là đã được trả lời.
 
 Bạn cũng có thể đóng một tác vụ từ thẻ của nó:
