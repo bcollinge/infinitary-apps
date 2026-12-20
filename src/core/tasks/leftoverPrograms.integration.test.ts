@@ -771,4 +771,60 @@ describe("a job the captain asked to keep", () => {
       killAll(pids);
     }
   });
+
+  /**
+   * docs/leftover-programs.md, "A first mate's move": the move's stop waits
+   * for the closes' sweeps already begun, so the job a merged close keeps is
+   * recorded before the stop names this computer's jobs under its new entry.
+   */
+  it("answers every begun sweep settled only once the job it kept is recorded", async () => {
+    const root = scratchDir("infinitary-kept-settled-");
+    const crewmatesDir = join(root, "crewmates");
+    taskStopsCommand(join(crewmatesDir, "task-merged"), Date.now).keep({
+      label: "nightly photo backup",
+      check: "true",
+      remove: "false",
+    });
+    const record = {
+      id: "task-merged",
+      key: "INF-11",
+      status: "done",
+      closedReason: "merged",
+      startedAt: Date.now() - 60_000,
+      worktreeDir: "",
+      workspaceState: "removed",
+      deviceId: null,
+    } as unknown as TaskRecord;
+    const sweeps = new LeftoverPrograms({
+      crewmatesDir,
+      graceMs: 2000,
+      tasks: {
+        get: (id) => (id === record.id ? record : undefined),
+        note: () => {},
+        graph: { carrierOf: () => undefined, escalatedTo: () => [] },
+      },
+    });
+    let crewmateStopped = () => {};
+    void sweeps.begin(
+      "task-merged",
+      new Promise<void>((resolve) => {
+        crewmateStopped = resolve;
+      }),
+    );
+    let settled = false;
+    const all = sweeps.allSettled().then(() => {
+      settled = true;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(settled).toBe(false);
+    crewmateStopped();
+    await all;
+    expect(sweeps.keptJobs.list()).toEqual([
+      expect.objectContaining({
+        computer: null,
+        label: "nightly photo backup",
+        task: "task-merged",
+      }),
+    ]);
+  });
 });
