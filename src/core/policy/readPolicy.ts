@@ -1224,3 +1224,5 @@ export async function isFolder(path: string): Promise<boolean> {
     return false;
   }
 }
+
+// A diagnostic edit that reaches the Windows-only registry test.
