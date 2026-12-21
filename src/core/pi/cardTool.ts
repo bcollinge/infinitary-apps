@@ -1187,8 +1187,7 @@ function savedStoryCopies(params: EmitCardParams): {
 }
 
 function cardTitle(params: EmitCardParams): string {
-  if (params.title === undefined) throw new Error(FIRSTMATE_TITLE_REFUSAL);
-  return params.title;
+  return params.title ?? "";
 }
 
 /**
