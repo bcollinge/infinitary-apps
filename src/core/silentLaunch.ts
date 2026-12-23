@@ -28,7 +28,11 @@ export function configureSilentLaunch(config: { binDir?: string } | undefined): 
 export function withSilentLaunch(shell: Shell | undefined): Shell | undefined {
   if (!silent) return shell;
   return {
-    env: { ...shell?.env, ...SILENT_LAUNCH_VARIABLES },
+    env: {
+      ...shell?.env,
+      ...SILENT_LAUNCH_VARIABLES,
+      ...(silent.binDir ? { INFINITARY_CREW_LAUNCH: silent.binDir } : {}),
+    },
     path: [...(silent.binDir ? [silent.binDir] : []), ...(shell?.path ?? [])],
   };
 }

@@ -390,19 +390,19 @@ export const SILENT_LAUNCH_VARIABLES = {
   __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
   LSDONOTABORTIFNOASN: "0",
   // Says a crew session started this program. The `open` launcher strips the
-  // two above from what it opens, and this is what still tells that app.
+  // two above from what it opens, and this is what still tells that app. In a
+  // session's shell it names the folder of that `open`, so that only our own
+  // entry ever leaves a search path.
   INFINITARY_CREW_LAUNCH: "1",
 } as const;
 
-/** The app's `open` on a search path, wherever the build that put it there sits. */
-const OPEN_LAUNCHER_DIR = /[/\\](vendor|Resources)[/\\]open-bin[/\\]?$/;
-
 /** Takes out of `env` the variables and the `open` that a crew session's launch put there. */
 export function clearSilentLaunch(env: NodeJS.ProcessEnv): void {
+  const launcher = env.INFINITARY_CREW_LAUNCH;
   for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) delete env[name];
-  if (env.PATH === undefined) return;
+  if (!launcher || env.PATH === undefined) return;
   env.PATH = env.PATH.split(delimiter)
-    .filter((entry) => !OPEN_LAUNCHER_DIR.test(entry))
+    .filter((entry) => entry !== launcher)
     .join(delimiter);
 }
 

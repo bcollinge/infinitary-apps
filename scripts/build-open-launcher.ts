@@ -9,7 +9,7 @@ import { compileLauncher, ensureLauncher } from "./build-git-launcher.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE = join(root, "scripts", "open-launcher.m");
-const WORDS = ["-fobjc-arc", "-framework", "Cocoa", "-framework", "UniformTypeIdentifiers"];
+const WORDS = ["-fobjc-arc", "-framework", "Cocoa"];
 
 export function compileOpenLauncher(out: string, { universal }: { universal: boolean }): void {
   compileLauncher(SOURCE, out, { universal, words: WORDS });

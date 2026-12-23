@@ -3,14 +3,15 @@
 Apps and browsers a crew session starts stay out of the person's Dock and take no focus, with nothing for the crewmate to remember.
 The person's own launches behave as ever.
 
-`SILENT_LAUNCH_VARIABLES` (`src/core/hostEnv.ts`) makes an app skip its check-in with macOS's launch service, so it has no Dock icon, and everything it starts inherits the same.
-The two macOS variables are undocumented, so each start asks macOS once whether it honors them (`src/core/silentLaunch.ts`); if not, they stay off and the log says so.
-`INFINITARY_CREW_LAUNCH` is the app's own mark that a crew session started a program.
+`SILENT_LAUNCH_VARIABLES` (`src/core/hostEnv.ts`) holds two macOS variables that make an app skip its check-in with macOS's launch service, so it has no Dock icon, and everything it starts inherits them.
+The two are undocumented, so each start asks macOS once whether it honors them (`src/core/silentLaunch.ts`); if not, they stay off and the log says so.
+It also holds `INFINITARY_CREW_LAUNCH`, the app's own mark that a crew session started a program, which changes nothing in macOS and names the folder of the session's `open`.
 Crew shells, hooks, dependency installs and protected secret runs carry all of them; `personEnv` takes them out of everything started for the person.
 The first mate's shell and a fenced session get none.
 
 `open` hands the launch to macOS, so the app inherits nothing from the shell.
-A launcher of the same name (`scripts/open-launcher.m`) comes first on a crew shell's search path, opens the app as a UI element without the macOS variables, and refuses a flag it cannot honor silently.
+A launcher of the same name (`scripts/open-launcher.m`) comes first on a crew shell's search path, opens the app as a UI element without the macOS variables.
+It takes `-a`, `-g` and `-j`, with files, addresses and apps; any other flag stops with a line saying so.
 `open --show`, with `--show` first, runs the real `open` without any of them, for what the person asked to see.
 
 A crew-started Infinitary runs its task browser's Chrome headless, since a Mac puts a minimized window in the Dock even from an app with no icon there.

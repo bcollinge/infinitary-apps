@@ -15,7 +15,6 @@ import type {
   HostPageEvents,
   InstalledBrowser,
 } from "@core/host";
-import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
 import { AskGrants, cookieUrl, type PageClipboard } from "../pageProtocol";
 import { CdpPipe } from "./cdpPipe";
 import { type ChromePage, driveChromePage } from "./chromePage";
@@ -473,7 +472,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   // screen in sight (docs/silent-launches.md).
   const headless = (): boolean =>
     options.platform === "darwin" &&
-    options.env().INFINITARY_CREW_LAUNCH === SILENT_LAUNCH_VARIABLES.INFINITARY_CREW_LAUNCH;
+    Boolean(options.env().INFINITARY_CREW_LAUNCH);
   // No click reaches a headless Chrome, so what it reports must not open the
   // person's own browser.
   const ownBrowser = () => (headless() ? undefined : options.ownBrowser);
