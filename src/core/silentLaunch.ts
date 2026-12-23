@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { hostEnv, SILENT_LAUNCH_VARIABLES, withTaskShell } from "./hostEnv";
+import { clearSilentLaunch, hostEnv, SILENT_LAUNCH_VARIABLES, withTaskShell } from "./hostEnv";
 import { hostPlatform } from "./platform";
 
 /**
@@ -85,7 +85,10 @@ export function macOSHonorsSilentLaunch(env: NodeJS.ProcessEnv): Promise<boolean
 /**
  * Checks this computer once, at each start of a composition that runs crew
  * sessions, and turns silent launches on where macOS honors them. A no-op
- * off a Mac. Never rejects.
+ * off a Mac. Never rejects. Where macOS does not honor the variables, what an
+ * outer app's crew session laid into this process is taken out again, so no
+ * child carries it; the crew-launch mark stays, since this app is still
+ * unattended.
  */
 export async function adoptSilentLaunch(
   app: SilentLaunchApp,
@@ -94,6 +97,9 @@ export async function adoptSilentLaunch(
   configureSilentLaunch(undefined);
   if (hostPlatform() !== "darwin") return;
   if (!(await honors(hostEnv({ ...SILENT_LAUNCH_VARIABLES })).catch(() => false))) {
+    const mark = process.env.INFINITARY_CREW_LAUNCH;
+    clearSilentLaunch(process.env);
+    if (mark !== undefined) process.env.INFINITARY_CREW_LAUNCH = mark;
     console.warn(
       "[host-env] silent launches: off, macOS did not honor them; apps crew sessions start show in the Dock",
     );

@@ -157,7 +157,7 @@ export type ChromePageInput = {
    */
   pictureFromStream: boolean;
   /** Bring the page's own window forward, or put it back out of sight. */
-  showWindow: (shown: boolean) => Promise<void>;
+  showWindow: ((shown: boolean) => Promise<void>) | undefined;
   /**
    * Whether Chrome asks about an address only another app could open, in a
    * question that stops the page taking input: on macOS and Windows only when

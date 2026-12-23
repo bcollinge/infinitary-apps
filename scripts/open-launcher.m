@@ -48,6 +48,9 @@ extern void _LSASNExtractHighAndLowParts(const void *asn, UInt32 *high, UInt32 *
 
 static const char *const SILENT[] = {"__LSDONTCONNECTTOLAUNCHSERVICESD", "LSDONOTABORTIFNOASN"};
 
+/* Tells an app a crew session opened that it was one; --show takes it off. */
+static const char *const CREW_LAUNCH = "INFINITARY_CREW_LAUNCH";
+
 static void unsilence(void) {
   for (size_t i = 0; i < sizeof SILENT / sizeof *SILENT; i++) unsetenv(SILENT[i]);
 }
@@ -104,22 +107,24 @@ static int isAppBundle(NSURL *url) {
   return application.boolValue;
 }
 
-/* Waits until every one of these processes has ended. */
-static void waitForExit(NSArray<NSNumber *> *pids) {
+/* Waits until every one of these processes has ended; NO when it cannot watch one. */
+static BOOL waitForExit(NSArray<NSNumber *> *pids) {
   int queue = kqueue();
-  if (queue < 0) return;
+  if (queue < 0) return NO;
   NSUInteger watched = 0;
   for (NSNumber *pid in pids) {
     struct kevent change;
     EV_SET(&change, pid.intValue, EVFILT_PROC, EV_ADD, NOTE_EXIT, 0, NULL);
     if (kevent(queue, &change, 1, NULL, 0, NULL) == 0) watched++;
+    else if (errno != ESRCH) return NO; /* ESRCH: it has already ended. */
   }
   while (watched > 0) {
     struct kevent event;
     if (kevent(queue, NULL, 0, &event, 1, NULL) == 1) watched--;
-    else if (errno != EINTR) break;
+    else if (errno != EINTR) return NO;
   }
   close(queue);
+  return YES;
 }
 
 /* Asks LaunchServices for one application and its items; its process, or -1. */
@@ -154,14 +159,16 @@ static pid_t launch(NSURL *application, NSArray<NSURL *> *items, NSDictionary *o
 }
 
 int main(int argc, char **argv) {
-  /* --show anywhere before the app's own words: the person asked to see it. */
-  for (int i = 1; i < argc && strcmp(argv[i], "--args") != 0; i++) {
-    if (strcmp(argv[i], "--show") != 0) continue;
-    memmove(&argv[i], &argv[i + 1], (size_t)(argc - i) * sizeof *argv);
-    unsilence();
+  unsilence();
+  /*
+   * The person asked to see it: the real open, with their other words. Only as
+   * the first word, where no option can be taking it as its value.
+   */
+  if (argc > 1 && strcmp(argv[1], "--show") == 0) {
+    unsetenv(CREW_LAUNCH);
+    memmove(&argv[1], &argv[2], (size_t)(argc - 1) * sizeof *argv);
     return realOpen(argv);
   }
-  unsilence();
 
   @autoreleasepool {
     Flags flags = {0};
@@ -187,6 +194,7 @@ int main(int argc, char **argv) {
         for (i++; i < argc; i++) [arguments addObject:@(argv[i])];
         break;
       }
+      if ([word isEqualToString:@"--show"]) return fail(@"put --show first: open --show …");
       if ([word hasPrefix:@"--"] && word.length > 2) {
         NSString *next = value();
         if (!next) return fail([NSString stringWithFormat:@"%@ needs a value", word]);
@@ -349,7 +357,8 @@ int main(int argc, char **argv) {
       if (error) return fail(error);
       if (pid > 0) [pids addObject:@(pid)];
     }
-    if (flags.wait) waitForExit(pids);
+    if (flags.wait && (pids.count < applications.count || !waitForExit(pids)))
+      return fail(@"opened, but -W cannot wait for it to end");
     return 0;
   }
 }

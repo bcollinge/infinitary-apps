@@ -473,8 +473,10 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   // screen in sight (docs/silent-launches.md).
   const headless = (): boolean =>
     options.platform === "darwin" &&
-    options.env().__LSDONTCONNECTTOLAUNCHSERVICESD ===
-      SILENT_LAUNCH_VARIABLES.__LSDONTCONNECTTOLAUNCHSERVICESD;
+    options.env().INFINITARY_CREW_LAUNCH === SILENT_LAUNCH_VARIABLES.INFINITARY_CREW_LAUNCH;
+  // No click reaches a headless Chrome, so what it reports must not open the
+  // person's own browser.
+  const ownBrowser = () => (headless() ? undefined : options.ownBrowser);
   /** How a task browser's window opens. */
   const openedAs = () => (headless() ? {} : { windowState: "minimized" });
   let running: Promise<Running> | undefined;
@@ -636,7 +638,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     };
     pipe.on((method, params, sessionId) => event(state, method, params, sessionId));
     pipe.onClose(() => ended(state, `${name} closed`));
-    if (options.ownBrowser) {
+    if (ownBrowser()) {
       state.dockWatch = setInterval(() => void watchDock(state), DOCK_WATCH_MS);
       state.dockWatch.unref();
     }
@@ -848,7 +850,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       // i18n-exempt: a line in the app's log, which no window shows
       `[task-browser] ${name} received ${url ? "a link" : "a reopen"} meant for the person's own ${name}, handed to it`,
     );
-    options.ownBrowser?.(url);
+    ownBrowser()?.(url);
   };
 
   /**
@@ -866,7 +868,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       url?: string;
     },
   ): boolean => {
-    if (!options.ownBrowser || info.type !== "page" || info.openerId || info.openerFrameId) {
+    if (!ownBrowser() || info.type !== "page" || info.openerId || info.openerFrameId) {
       return false;
     }
     const from = fromOutside(info.url);
@@ -1017,7 +1019,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         clipboard: options.clipboard,
         grants: context.grants,
         pictureFromStream: options.platform === "linux",
-        showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
+        showWindow: windowShower(state, info.targetId, sessionId),
         claims,
         close: () => release(state, context),
       }).catch(() => undefined);
@@ -1054,7 +1056,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       clipboard: options.clipboard,
       grants: context.grants,
       pictureFromStream: options.platform === "linux",
-      showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
+      showWindow: windowShower(state, info.targetId, sessionId),
       claims,
       close: () => {
         void state.pipe
@@ -1136,6 +1138,13 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
    * the captain to answer a passkey's prompt Chrome draws there
    * (docs/task-browser.md, "A passkey in Chrome"), or goes back to the Dock.
    */
+  /**
+   * A page's way to bring its window out; none when headless, so a passkey is
+   * answered as unavailable instead of waiting on a window that never appears.
+   */
+  const windowShower = (state: Running, targetId: string, sessionId: string) =>
+    headless() ? undefined : (shown: boolean) => showWindow(state, targetId, sessionId, shown);
+
   const showWindow = async (
     state: Running,
     targetId: string,

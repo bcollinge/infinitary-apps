@@ -389,7 +389,22 @@ export function gitOperationKey(
 export const SILENT_LAUNCH_VARIABLES = {
   __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
   LSDONOTABORTIFNOASN: "0",
+  // Says a crew session started this program. The `open` launcher strips the
+  // two above from what it opens, and this is what still tells that app.
+  INFINITARY_CREW_LAUNCH: "1",
 } as const;
+
+/** The app's `open` on a search path, wherever the build that put it there sits. */
+const OPEN_LAUNCHER_DIR = /[/\\](vendor|Resources)[/\\]open-bin[/\\]?$/;
+
+/** Takes out of `env` the variables and the `open` that a crew session's launch put there. */
+export function clearSilentLaunch(env: NodeJS.ProcessEnv): void {
+  for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) delete env[name];
+  if (env.PATH === undefined) return;
+  env.PATH = env.PATH.split(delimiter)
+    .filter((entry) => !OPEN_LAUNCHER_DIR.test(entry))
+    .join(delimiter);
+}
 
 /**
  * `hostEnv` for a program the person uses themselves, such as a terminal a
@@ -399,7 +414,7 @@ export const SILENT_LAUNCH_VARIABLES = {
 export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env = hostEnv(extra);
   // Held only by an app a crew session started: the person's programs show as usual.
-  for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) delete env[name];
+  clearSilentLaunch(env);
   if (!gitRoute) return env;
   const own = inheritedParameters();
   if (own.length > 0) env.GIT_CONFIG_PARAMETERS = own.join(" ");

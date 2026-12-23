@@ -15,6 +15,8 @@ import { type ChromeEngine, createChromeEngine } from "./chromeEngine";
  * the user's ask that sessions open a browser silently in the background: a
  * Mac puts a minimized window in the Dock even under the variables, and keeps
  * part of one moved off the screen in sight, so only headless shows nothing.
+ * No window there means no passkey prompt to wait on, and no click that could
+ * call for the person's own browser.
  */
 
 type Command = { method?: string; params?: Record<string, unknown>; started?: string[] };
@@ -42,6 +44,9 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     if (method === "Target.createTarget") {
       say({ method: "Target.attachedToTarget", params: { sessionId: "S1", waitingForDebugger: true,
         targetInfo: { targetId: "T1", type: "page", browserContextId: "C1", url: "about:blank" } } });
+      // A link from another app, which the person's own browser is handed.
+      say({ method: "Target.attachedToTarget", params: { sessionId: "S2", waitingForDebugger: true,
+        targetInfo: { targetId: "T2", type: "page", url: "https://elsewhere.example/" } } });
     }
     say({ id, result: results[method] ?? {} });
   }
@@ -78,6 +83,7 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
   const dir = scratchDir("chrome-silent-");
   const record = join(dir, "commands.jsonl");
   const executable = join(dir, "chrome");
+  const handed: (string | undefined)[] = [];
   writeNodeStandIn(executable, standIn(record));
   const engine = createChromeEngine({
     executable: () => executable,
@@ -92,11 +98,16 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
       clear: () => undefined,
       empty: () => true,
     },
+    ownBrowser: (url) => {
+      handed.push(url);
+    },
     log: () => undefined,
   });
   engines.push(engine);
   // The window is put away, or left alone, before the page is handed over.
-  await engine.open(OPEN);
+  const page = await engine.open(OPEN);
+  // Stopping waits for Chrome, so whatever it reported has been acted on.
+  await engine.stop();
   const asked = (existsSync(record) ? readFileSync(record, "utf8") : "")
     .split("\n")
     .filter(Boolean)
@@ -104,6 +115,8 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
   return {
     headless: asked.find((each) => each.started)?.started?.includes("--headless=new"),
     opened: asked.find((each) => each.method === "Target.createTarget")?.params,
+    handed,
+    offersItsWindow: page.showWindow !== undefined,
     moved: asked
       .filter((each) => each.method === "Browser.setWindowBounds")
       .map((each) => each.params?.bounds),
@@ -118,11 +131,14 @@ function ordinary(): NodeJS.ProcessEnv {
 }
 
 describe("the task browser of an app a crew session started", () => {
-  it("runs Chrome headless and never minimizes or moves a window", async () => {
-    const asked = await windowsAsked({ ...ordinary(), ...SILENT_LAUNCH_VARIABLES });
+  it("runs Chrome headless, with no window to move and none for the person's browser", async () => {
+    // As the app `open` started holds them: the mark, without macOS's two.
+    const asked = await windowsAsked({ ...ordinary(), INFINITARY_CREW_LAUNCH: "1" });
     expect(asked.headless).toBe(true);
     expect(asked.opened).not.toHaveProperty("windowState");
     expect(asked.moved).toEqual([]);
+    expect(asked.offersItsWindow).toBe(false);
+    expect(asked.handed).toEqual([]);
   });
 
   it("still minimizes a window in an app the person started", async () => {
@@ -130,5 +146,7 @@ describe("the task browser of an app a crew session started", () => {
     expect(asked.headless).toBe(false);
     expect(asked.opened).toMatchObject({ windowState: "minimized" });
     expect(asked.moved).toEqual([{ windowState: "minimized" }]);
+    expect(asked.offersItsWindow).toBe(true);
+    expect(asked.handed).toEqual(["https://elsewhere.example/"]);
   });
 });

@@ -66,6 +66,7 @@ export const RECIPIENT_VARIABLES = [
   // A protected run's apps stay out of the Dock as its crewmate's do.
   "__LSDONTCONNECTTOLAUNCHSERVICESD",
   "LSDONOTABORTIFNOASN",
+  "INFINITARY_CREW_LAUNCH",
 ] as const;
 
 /**

@@ -42,9 +42,10 @@ static void say(NSString *line) {
 - (void)applicationDidFinishLaunching:(NSNotification *)note {
   NSDictionary *env = NSProcessInfo.processInfo.environment;
   NSArray *words = NSProcessInfo.processInfo.arguments;
-  say([NSString stringWithFormat:@"started policy=%ld silent=%@,%@ extra=%@ args=%@",
+  say([NSString stringWithFormat:@"started policy=%ld silent=%@,%@ crew=%@ extra=%@ args=%@",
       (long)NSApp.activationPolicy, env[@"__LSDONTCONNECTTOLAUNCHSERVICESD"] ?: @"-",
-      env[@"LSDONOTABORTIFNOASN"] ?: @"-", env[@"PROBE_EXTRA"] ?: @"-",
+      env[@"LSDONOTABORTIFNOASN"] ?: @"-", env[@"INFINITARY_CREW_LAUNCH"] ?: @"-",
+      env[@"PROBE_EXTRA"] ?: @"-",
       [[words subarrayWithRange:NSMakeRange(1, words.count - 1)] componentsJoinedByString:@" "]]);
   puts("written to stdout");
   fflush(stdout);
@@ -84,7 +85,7 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
   let app = "";
   let log = "";
   // A crew shell's own environment, which the launcher must not hand on.
-  const env = { ...process.env, ...SILENT_LAUNCH_VARIABLES };
+  const env: NodeJS.ProcessEnv = { ...process.env, ...SILENT_LAUNCH_VARIABLES };
 
   const lines = () =>
     existsSync(log) ? readFileSync(log, "utf8").split("\n").filter(Boolean) : [];
@@ -133,7 +134,7 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
       "one",
       "--show",
     );
-    expect(lines()).toEqual(["started policy=1 silent=-,- extra=yes args=one --show"]);
+    expect(lines()).toEqual(["started policy=1 silent=-,- crew=1 extra=yes args=one --show"]);
     expect(readFileSync(join(dir, "out.txt"), "utf8")).toBe("written to stdout\n");
   });
 
@@ -143,7 +144,7 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
     await opened("-n", "-W", document);
     expect(lines().sort()).toEqual([
       "opened note.infinitaryopencheck",
-      "started policy=1 silent=-,- extra=- args=",
+      "started policy=1 silent=-,- crew=1 extra=- args=",
     ]);
   });
 
@@ -163,7 +164,8 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
     execFileSync(LSREGISTER, ["-f", shown]);
     try {
       await opened("--show", "-n", "-W", shown);
-      expect(lines()).toEqual(["started policy=1 silent=-,- extra=- args="]);
+      // No crew mark: only the real open was run.
+      expect(lines()).toEqual(["started policy=1 silent=-,- crew=- extra=- args="]);
     } finally {
       execFileSync(LSREGISTER, ["-u", shown]);
       log = `${app}.log`;
@@ -172,18 +174,13 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
 
   it("finds an app by its bundle identifier", async () => {
     await opened("-n", "-W", "-b", "com.example.infinitary-open-check");
-    expect(lines()).toEqual(["started policy=1 silent=-,- extra=- args="]);
+    expect(lines()).toEqual(["started policy=1 silent=-,- crew=1 extra=- args="]);
   });
 
-  it("says what it could not open, as open does", async () => {
-    await expect(opened("no-such-file")).rejects.toMatchObject({
-      code: 1,
-      stderr: `open: the file ${join(dir, "no-such-file")} does not exist\n`,
-    });
-    await expect(opened("-a", "No Such App 76")).rejects.toMatchObject({
-      code: 1,
-      stderr: "open: unable to find application No Such App 76\n",
-    });
+  it("takes --show as a file's name where an option wants a value", async () => {
+    await opened("-n", "-W", "--stdout", "--show", app);
+    expect(lines()).toEqual(["started policy=1 silent=-,- crew=1 extra=- args="]);
+    expect(readFileSync(join(dir, "--show"), "utf8")).toBe("written to stdout\n");
   });
 
   it("finds macOS honoring the variables the launcher clears", async () => {
