@@ -33,5 +33,6 @@ resources/axi-bin/*.cmd text eol=crlf
 # file pnpm installs.
 patches/*.patch -text
 
-# A Windows checkout would write this shell script with CRLF line endings.
+# A Windows checkout would write these shell scripts with CRLF line endings.
 resources/open-bin/open text eol=lf
+resources/open-bin/nohup text eol=lf

@@ -77,9 +77,12 @@ export const MAC_UNIT_FILES = [
   "tests/mac-app-launcher.test.ts",
   // Apple's compiler, LaunchServices and the open a Mac crewmate's shell finds first.
   "tests/open-launcher.test.ts",
+  // Apple's compiler and Mach crash ports: the launcher that keeps a crew program's crash off the screen.
+  "tests/quiet-crash.test.ts",
   // ImageIO's conversion of the App Store's pictures (scripts/app-store-opaque.swift).
   "tests/app-store-pictures.test.ts",
-  // A protected run's start refused with ENOEXEC, which only macOS's posix_spawn returns.
+  // A protected run's start refused with ENOEXEC, which only macOS's posix_spawn returns, by itself
+  // and through the Mac-only launcher.
   "src/core/secrets/protected.notStarted.test.ts",
   // The live Mac catalog retains its existing offline/opt-in behavior.
   "src/core/pi/piCatalogProbe.test.ts",

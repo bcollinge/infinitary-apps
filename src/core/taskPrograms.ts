@@ -1,5 +1,6 @@
 import { inTaskGroup } from "./crewGroups";
 import { hostPlatform } from "./platform";
+import { quietCrash } from "./quietCrash";
 
 /**
  * Every program the app starts for a task - a crewmate's shell commands,
@@ -26,7 +27,9 @@ import { hostPlatform } from "./platform";
  * ceiling (`inTaskGroup`, ./crewGroups.ts), and its `label` names it when
  * the system holds or stops it.
  *
- * A Mac and Windows have no such killer: the command comes back unchanged.
+ * A Mac and Windows have no such killer. On a Mac a program with an owner
+ * starts so that its crash shows no message on the person's screen
+ * (`quietCrash`); on Windows the command comes back unchanged.
  */
 
 export const TASK_OOM_SCORE_ADJ = 500;
@@ -44,6 +47,7 @@ export function asTaskProgram(
   platform: NodeJS.Platform = hostPlatform(),
   task?: TaskProgramOwner,
 ): { file: string; args: string[] } {
+  if (platform === "darwin" && task) return quietCrash(file, args);
   if (platform !== "linux") return { file, args: [...args] };
   const group = task ? inTaskGroup(task.owner, task.label, file, args) : undefined;
   if (!group) return { file: "/bin/sh", args: ["-c", RAISE_THEN_EXEC, "sh", file, ...args] };

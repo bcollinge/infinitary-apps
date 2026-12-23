@@ -16,6 +16,7 @@ import type {
   InstalledBrowser,
 } from "@core/host";
 import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
+import { quietCrash } from "@core/quietCrash";
 import { AskGrants, cookieUrl, type PageClipboard } from "../pageProtocol";
 import { CdpPipe } from "./cdpPipe";
 import { type ChromePage, driveChromePage } from "./chromePage";
@@ -499,22 +500,19 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     if (managed) await keepDownloadsIn(options.profileDir, keptDownloads());
     const userAgent = headless ? await macUserAgent(executable, browser) : undefined;
     let child: ChildProcess;
+    const program = quietCrash(executable, [
+      ...chromeArguments(options.profileDir, options.platform, proxy, browser),
+      ...(headless ? ["--headless=new"] : []),
+      ...(userAgent ? [`--user-agent=${userAgent}`] : []),
+    ]);
     try {
-      child = spawn(
-        executable,
-        [
-          ...chromeArguments(options.profileDir, options.platform, proxy, browser),
-          ...(headless ? ["--headless=new"] : []),
-          ...(userAgent ? [`--user-agent=${userAgent}`] : []),
-        ],
-        {
-          // Chrome starts in its own folder, so nothing it starts that outlives
-          // it keeps the app's folder as its own.
-          cwd: dirname(executable),
-          env: headless ? { ...options.env(), ...SILENT_LAUNCH_VARIABLES } : options.env(),
-          stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
-        },
-      );
+      child = spawn(program.file, program.args, {
+        // Chrome starts in its own folder, so nothing it starts that outlives
+        // it keeps the app's folder as its own.
+        cwd: dirname(executable),
+        env: headless ? { ...options.env(), ...SILENT_LAUNCH_VARIABLES } : options.env(),
+        stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
+      });
     } catch (error) {
       throw new ChromeUnavailable("would-not-start", String(error));
     }

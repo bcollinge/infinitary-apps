@@ -29,6 +29,7 @@ import {
 } from "node:path";
 import type { SecretUseFailure } from "@shared/secretUseFailure";
 import { hostPlatform } from "../platform";
+import { quietCrashReported, refusedStart } from "../quietCrash";
 import { windowsGit } from "../windowsGit";
 import { readRunOutput, type SourceOutput } from "./bringOutput";
 import { canonical, sha256 } from "./custody";
@@ -567,12 +568,13 @@ export async function prepareRecipient(
           >((settle, fail) => {
             let started = false;
             let child: ReturnType<typeof spawn>;
+            const program = quietCrashReported(command.path, command.args, command.argv0);
             try {
-              child = spawn(command.path, command.args, {
-                argv0: command.argv0,
+              child = spawn(program.file, program.args, {
+                argv0: program.argv0,
                 cwd,
                 env,
-                stdio: ["ignore", stdout.fd, stderr.fd],
+                stdio: ["ignore", stdout.fd, stderr.fd, ...program.pipes],
                 // The installed app has no console: a console program opens none.
                 windowsHide: true,
               });
@@ -584,13 +586,17 @@ export async function prepareRecipient(
             }
             // Before its start event the system refused the start: nothing ran.
             child.once("error", (error) => (started ? fail(error) : settle({ notStarted: error })));
-            child.once("spawn", () => {
+            const refused = refusedStart(child);
+            child.once("spawn", async () => {
+              if (await refused) return;
               started = true;
               launched?.();
             });
-            child.once("exit", (code, signal) =>
-              settle(code !== null ? { exitCode: code } : { signal: signal ?? "unknown" }),
-            );
+            child.once("exit", async (code, signal) => {
+              const refusal = await refused;
+              if (refusal) settle({ notStarted: refusal });
+              else settle(code !== null ? { exitCode: code } : { signal: signal ?? "unknown" });
+            });
           });
           if ("notStarted" in ended) return { notStarted: startCode(ended.notStarted) };
           // Read before the folder goes: the output's ends and the files beside the copies.

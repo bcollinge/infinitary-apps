@@ -49,7 +49,7 @@ Markdown in `docs/`, `primitives/` and the design skill is one sentence per line
 - `tool-repetition.md`: how repeated completed operations are noticed.
 - `axi-commands.md`: task commands in a crewmate's shell, their launcher, the task channel and a shell's limit.
 - `task-browser.md`: a task's own browser, which its crewmate drives.
-- `silent-launches.md`: how what a crew session starts stays out of a Mac's Dock.
+- `silent-launches.md`: how what a crew session starts stays out of a Mac's Dock, and crashes without a message.
 - `files.md`: files on another computer, the files command and how a copy travels.
 - `leftover-programs.md`: programs a task leaves running, registered stops and ending them at a task's close.
 - `fseventsd.md`: Mac file change service readings, consent to restart, the opt-in automatic restart and session recovery.

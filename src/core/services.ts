@@ -97,6 +97,7 @@ import { policyChangeRecordPath } from "./policy/policyChangeRecord";
 import { ShellPreferencesService } from "./preferences/shellPreferences";
 import { listPanelFolders } from "./projectFiles/panelFolders";
 import { listRunbookFolders } from "./projectFiles/runbookFolders";
+import { adoptQuietCrash } from "./quietCrash";
 import { type BudgetCopy, budgetCopiesOf, withBudgetRows } from "./quota/budgetRows";
 import { startHomeCredits } from "./quota/homeCredits";
 import { claudeLoginFoldersOf, startHomeQuota } from "./quota/homeQuota";
@@ -216,9 +217,10 @@ export async function createServices(
   // The app's own git (git integration phase 2): every host git runs it and
   // a crewmate's shell finds it first, before anything below runs git.
   adoptBundledGit(host.app);
-  // Whether crew sessions' apps stay out of the Dock here, asked of macOS
-  // once; awaited with the search path, before any session can open.
-  const silentLaunch = adoptSilentLaunch(host.app);
+  // Whether crew sessions' apps stay out of the Dock and crash without a
+  // message here, asked of macOS once; awaited with the search path, before
+  // any session can open.
+  const quietCrew = Promise.all([adoptSilentLaunch(host.app), adoptQuietCrash(host.app)]);
   const auth = await PiAuthService.create(paths);
   // Settled reads move the lists and the news; wired once the feed exists.
   let onCatalogSettled: () => void = () => {};
@@ -240,7 +242,7 @@ export async function createServices(
   await vault.warm();
   startTimings.mark("account-warm");
   await loginPath;
-  await silentLaunch;
+  await quietCrew;
   startTimings.mark("shell-path");
   const claudeLoginFolders = () => claudeLoginFoldersOf(vault);
   // Checked at the top of this start, before anything could write to it.

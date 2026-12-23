@@ -62,6 +62,12 @@ export function buildFseventsdRestartHelper(): void {
   buildNative("scripts/fseventsd-restart.c", "infinitary-fseventsd-restart", true);
 }
 
+/** The launcher that keeps a crew program's crash off the screen (scripts/quiet-crash.c), Mac only. */
+export function buildQuietCrashLauncher(): void {
+  if (process.platform !== "darwin") return;
+  buildNative("scripts/quiet-crash.c", "infinitary-quiet-crash", true);
+}
+
 function buildNative(source: string, name: string, universal: boolean): void {
   const out = resolve(root, "vendor/load-bin", name);
   const stamp = `${out}.source`;

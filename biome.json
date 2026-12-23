@@ -849,6 +849,7 @@
         "!tests/install-clones.test.ts",
         "!tests/mac-app-launcher.test.ts",
         "!tests/open-launcher.test.ts",
+        "!tests/quiet-crash.test.ts",
         "!tests/local-codesign.test.ts",
         "!tests/mac-check-lock.test.ts",
         "!tests/journey-checkouts.test.ts",

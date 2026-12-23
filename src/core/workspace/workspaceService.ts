@@ -17,6 +17,7 @@ import { homeCopies } from "../computers/homeCopies";
 import { hostEnv } from "../hostEnv";
 import type { AppPaths } from "../paths";
 import { projectFolderChanges } from "../projectFiles/readFolder";
+import { quietCrash } from "../quietCrash";
 import { silentEnvironment } from "../silentLaunch";
 import { atUtilityQos } from "../utilityQos";
 import {
@@ -390,7 +391,8 @@ export class WorkspaceService {
     const [file, ...words] = pnpm;
     // An install links thousands of files and may build native modules:
     // below the UI, with everything it starts (../utilityQos.ts).
-    const command = atUtilityQos(file, [...words, ...args]);
+    const qos = atUtilityQos(file, [...words, ...args]);
+    const command = quietCrash(qos.file, qos.args);
     await execFileAsync(command.file, command.args, {
       cwd,
       timeout: this.options.installTimeoutMs ?? INSTALL_TIMEOUT_MS,
