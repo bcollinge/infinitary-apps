@@ -38,6 +38,7 @@ import { createManagedPolicy, type ManagedPolicyOwner } from "../policy/managedP
 import { POLICY_ADDRESS_FOLDER, policyUserAgent } from "../policy/policyAddress";
 import { policyChangeRecordPath } from "../policy/policyChangeRecord";
 import { appCommandFolders } from "../secrets/commandFolders";
+import { adoptSilentLaunch } from "../silentLaunch";
 import type { StandbyLockHost } from "../standby/lock";
 import { readStandIns } from "../standIns";
 import { createClientTailscaleDialer, isTailscaleEnabledInDir } from "../tailscale/clientDialer";
@@ -433,7 +434,10 @@ async function runCommand(
 ): Promise<number> {
   // Before any command looks for git or runs it: a clone, a crewmate's
   // shell, a removal's look at a working copy (docs/helper.md, "Running").
-  if (context.appGit) adoptBundledGit(context.appGit, context.env);
+  if (context.appGit) {
+    adoptBundledGit(context.appGit, context.env);
+    await adoptSilentLaunch(context.appGit);
+  }
   const signal = owner?.remoteAccessSignal(
     workKindsOf(new JoinedHome(context.place.dataDir, () => {}).read()?.grant),
   );

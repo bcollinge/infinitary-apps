@@ -48,6 +48,7 @@ import {
   type ThinkingLevel,
 } from "../session/session";
 import { type BoundTool, bindTools, type CrewmateToolDelegate } from "../session/tools";
+import { silentOpenLine } from "../silentLaunch";
 import { approvalOwner, type MergeIssuer, mergeApprover } from "./mergeIssuerWords";
 import { type RestartStanding, restartStandingWords } from "./restartStanding";
 
@@ -545,6 +546,8 @@ function servedCrewmateSpec(
         held ? { kind: "tool", name: toolName, files: !spec.fenced } : { kind: "shell" },
       )
     : undefined;
+  // A computer that runs work adds its own, beside its own source facts (`SessionHost`).
+  const openLine = spec.fenced ? undefined : silentOpenLine();
   const instructions =
     buildCrewmateSystemPrompt(
       binding.backend,
@@ -595,7 +598,7 @@ function servedCrewmateSpec(
     (commandsNote ? `\n\n${commandsNote}` : "") +
     (spec.images && spec.onGenerateImage ? `\n\n${CREWMATE_PICTURES_LINE}` : "") +
     (spec.machineId === LOCAL_MACHINE_ID
-      ? `\n${sourceContext(spec.source, spec.source && sourceIdentity(spec.source))}`
+      ? `\n${sourceContext(spec.source, spec.source && sourceIdentity(spec.source))}${openLine ? `\n\n${openLine}` : ""}`
       : "\nThe executing computer supplies its own Infinitary source facts separately. If absent, its source is unknown; never reuse a path from another computer.");
   return {
     ...(spec.source ? { homeSource: sourceIdentity(spec.source) } : {}),

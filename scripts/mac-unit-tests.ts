@@ -75,6 +75,8 @@ export const MAC_UNIT_FILES = [
   "tests/installer-tampered-copy.test.ts",
   // LaunchServices and Apple's compiler: the app's own executables.
   "tests/mac-app-launcher.test.ts",
+  // Apple's compiler, LaunchServices and the open a Mac crewmate's shell finds first.
+  "tests/open-launcher.test.ts",
   // ImageIO's conversion of the App Store's pictures (scripts/app-store-opaque.swift).
   "tests/app-store-pictures.test.ts",
   // A protected run's start refused with ENOEXEC, which only macOS's posix_spawn returns.

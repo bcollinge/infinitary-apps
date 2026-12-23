@@ -19,7 +19,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -35,11 +35,16 @@ function oldestMacOS(): string {
 const STAMP = ".infinitary-source";
 
 /**
- * Compiles the launcher to `out`: for both Mac chips with Apple's clang when
- * `universal`, else for this machine with its own C compiler (`cc`), the way
- * a test builds it. Throws with the compiler's words when it fails.
+ * Compiles one of the app's launcher programs to `out`: for both Mac chips
+ * with Apple's clang when `universal`, else for this machine with its own C
+ * compiler (`cc`), the way a test builds it. Throws with the compiler's words
+ * when it fails.
  */
-export function compileGitLauncher(out: string, { universal }: { universal: boolean }): void {
+export function compileLauncher(
+  source: string,
+  out: string,
+  { universal, words = [] }: { universal: boolean; words?: readonly string[] },
+): void {
   const [program, ...args] = universal
     ? [
         "/usr/bin/xcrun",
@@ -53,14 +58,18 @@ export function compileGitLauncher(out: string, { universal }: { universal: bool
     : ["cc"];
   const run = spawnSync(
     program as string,
-    [...args, "-O2", "-Wall", "-Werror", "-o", out, GIT_LAUNCHER_SOURCE],
+    [...args, "-O2", "-Wall", "-Werror", "-o", out, source, ...words],
     { encoding: "utf8" },
   );
   if (run.status !== 0) {
     throw new Error(
-      `could not compile the app's git launcher: ${run.error?.message ?? run.stderr.trim()}`,
+      `could not compile the app's ${basename(out)} launcher: ${run.error?.message ?? run.stderr.trim()}`,
     );
   }
+}
+
+export function compileGitLauncher(out: string, options: { universal: boolean }): void {
+  compileLauncher(GIT_LAUNCHER_SOURCE, out, options);
 }
 
 /** Whether this Mac has Apple's developer tools; asks without starting their installer. */
@@ -68,19 +77,23 @@ function hasDeveloperTools(): boolean {
   return spawnSync("/usr/bin/xcode-select", ["-p"], { stdio: "ignore" }).status === 0;
 }
 
-function sourceStamp(): string {
-  return createHash("sha256").update(readFileSync(GIT_LAUNCHER_SOURCE)).digest("hex");
-}
-
 /**
- * Builds `<binDir>/git` for both chips unless the one there was built from
+ * Builds `<binDir>/<name>` for both chips unless the one there was built from
  * this source. Returns whether a launcher is in place.
  */
-export function ensureGitLauncher(binDir: string = join(root, "vendor", "git-bin")): boolean {
+export function ensureLauncher(launcher: {
+  source: string;
+  binDir: string;
+  name: string;
+  words?: readonly string[];
+  /** What this checkout does without it. */
+  without: string;
+}): boolean {
+  const { source, binDir, name, words } = launcher;
   const stamp = join(binDir, STAMP);
-  const want = sourceStamp();
+  const want = createHash("sha256").update(readFileSync(source)).digest("hex");
   if (
-    existsSync(join(binDir, "git")) &&
+    existsSync(join(binDir, name)) &&
     existsSync(stamp) &&
     readFileSync(stamp, "utf8").trim() === want
   ) {
@@ -88,8 +101,8 @@ export function ensureGitLauncher(binDir: string = join(root, "vendor", "git-bin
   }
   if (!hasDeveloperTools()) {
     console.warn(
-      "[infinitary] this Mac has no developer tools, so the app's git launcher was not built; " +
-        "this checkout runs the system git. Install them with `xcode-select --install` and re-run `pnpm install`.",
+      `[infinitary] this Mac has no developer tools, so the app's ${name} launcher was not built; ` +
+        `${launcher.without}. Install them with \`xcode-select --install\` and re-run \`pnpm install\`.`,
     );
     return false;
   }
@@ -97,13 +110,22 @@ export function ensureGitLauncher(binDir: string = join(root, "vendor", "git-bin
   rmSync(partial, { recursive: true, force: true });
   mkdirSync(partial, { recursive: true });
   try {
-    compileGitLauncher(join(partial, "git"), { universal: true });
+    compileLauncher(source, join(partial, name), { universal: true, words });
     writeFileSync(join(partial, STAMP), `${want}\n`);
     rmSync(binDir, { recursive: true, force: true });
     renameSync(partial, binDir);
   } finally {
     rmSync(partial, { recursive: true, force: true });
   }
-  console.log(`[infinitary] the app's git launcher is in ${binDir}`);
+  console.log(`[infinitary] the app's ${name} launcher is in ${binDir}`);
   return true;
+}
+
+export function ensureGitLauncher(binDir: string = join(root, "vendor", "git-bin")): boolean {
+  return ensureLauncher({
+    source: GIT_LAUNCHER_SOURCE,
+    binDir,
+    name: "git",
+    without: "this checkout runs the system git",
+  });
 }

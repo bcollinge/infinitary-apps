@@ -18,6 +18,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { configureSilentLaunch } from "../silentLaunch";
 import { seedTask } from "../tasks/seedTask";
 import { QUEUED_GUIDANCE_LINE } from "./crewTurns";
 
@@ -274,5 +275,24 @@ describe("operational chatter is feed lines (interaction P0, WI-5)", () => {
       text: 'A background job finished after "Tidy the meter test" ended; its output was set aside.',
       taskId: expect.any(String),
     });
+  });
+});
+
+// Intent: the user's ask that every session open apps silently in the
+// background: a crewmate's shell on this computer, whatever its client.
+describe("a crewmate's shell where the computer launches silently", () => {
+  it("carries the variables and finds the app's open first", async () => {
+    const { supervisor } = setup(fakeCrewmate());
+    configureSilentLaunch({ binDir: "/app/open-bin" });
+    try {
+      const shell = await supervisor.toolHooks.homeShell("task-1", { tools: [], cwd: "/work" });
+      expect(shell?.env).toMatchObject({
+        __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
+        LSDONOTABORTIFNOASN: "0",
+      });
+      expect(shell?.path).toEqual(["/app/open-bin"]);
+    } finally {
+      configureSilentLaunch(undefined);
+    }
   });
 });

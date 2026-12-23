@@ -478,6 +478,7 @@ describe("electron-builder configuration", () => {
     );
     expect(entries).toContainEqual({ from: "vendor/git", to: "git" });
     expect(entries).toContainEqual({ from: "vendor/git-bin", to: "git-bin" });
+    expect(entries).toContainEqual({ from: "vendor/open-bin", to: "open-bin" });
     if (process.platform === "darwin") {
       // `pnpm install` built the launcher there, an executable for both chips
       // (scripts/build-git-launcher.ts).
@@ -730,6 +731,10 @@ function plantAppGit(contents: string): void {
   mkdirSync(shimDir, { recursive: true });
   writeFileSync(join(shimDir, "git"), readFileSync(join(root, "vendor", "git-bin", "git")));
   chmodSync(join(shimDir, "git"), 0o755);
+  const openDir = join(contents, "Resources", "open-bin");
+  mkdirSync(openDir, { recursive: true });
+  writeFileSync(join(openDir, "open"), readFileSync(join(root, "vendor", "open-bin", "open")));
+  chmodSync(join(openDir, "open"), 0o755);
 }
 
 // Synthetic single-arch Mach-O stubs + license file for the bundled Tailscale helper.
@@ -959,6 +964,17 @@ describe("verify-app single-arch allowance is mac.x64ArchFiles", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
       "the app's git directory (Contents/Resources/git-bin/git) is missing or not executable",
+    );
+  });
+
+  it.skipIf(!darwin)("fails a bundle without the open a crewmate's shell finds first", () => {
+    // The user's ask: apps crew sessions open stay out of the Dock.
+    const app = fixtureApp();
+    rmSync(join(app, "Contents/Resources/open-bin"), { recursive: true });
+    const result = verifyApp(app);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "the crew's open launcher (Contents/Resources/open-bin/open) is missing or not executable",
     );
   });
 

@@ -17,6 +17,7 @@ import { homeCopies } from "../computers/homeCopies";
 import { hostEnv } from "../hostEnv";
 import type { AppPaths } from "../paths";
 import { projectFolderChanges } from "../projectFiles/readFolder";
+import { silentEnvironment } from "../silentLaunch";
 import { atUtilityQos } from "../utilityQos";
 import {
   defaultBranchName,
@@ -353,7 +354,8 @@ export class WorkspaceService {
     if (!existsSync(join(cwd, "pnpm-lock.yaml"))) return { outcome: "skipped" };
     const started = Date.now();
     const env: NodeJS.ProcessEnv = {
-      ...hostEnv({ CI: "true" }),
+      // A package's install script may start an app.
+      ...silentEnvironment(hostEnv({ CI: "true" })),
       ...(this.options.searchPath ? { PATH: this.options.searchPath } : {}),
       // Corepack 0.26 through 0.31 (Node 22.14 ships 0.31) writes
       // `packageManager` into a package.json that lacks it, an edit to the

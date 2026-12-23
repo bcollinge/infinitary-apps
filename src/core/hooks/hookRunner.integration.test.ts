@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HookRun } from "@shared/hooks";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { belowTaskScore } from "../../../tests/helpers/belowTaskScore";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { configureGitRoute } from "../hostEnv";
+import { configureSilentLaunch } from "../silentLaunch";
 import { TASK_OOM_SCORE_ADJ } from "../taskPrograms";
 import { afterCall, beforeCall, type CrewHooks } from "./hookStep";
 
@@ -193,6 +194,26 @@ describe.runIf(!windows)("a hook's git", () => {
       await expectWent('printf "key %s" "$INFINITARY_GIT_KEY" >&2; exit 1', "key /keys/task-1.key");
     } finally {
       configureGitRoute(undefined);
+    }
+  });
+});
+
+// Intent: the user's ask that every session open apps silently in the
+// background: a project's hook is a program its task's session starts.
+describe.runIf(!windows)("a hook's apps", () => {
+  it("start with the variables that keep them out of a Mac's Dock", async () => {
+    // The run's own shell may carry them, which would pass this unguarded.
+    vi.stubEnv("__LSDONTCONNECTTOLAUNCHSERVICESD", undefined);
+    vi.stubEnv("LSDONOTABORTIFNOASN", undefined);
+    configureSilentLaunch({});
+    try {
+      await expectWent(
+        'printf "%s %s" "$__LSDONTCONNECTTOLAUNCHSERVICESD" "$LSDONOTABORTIFNOASN" >&2; exit 1',
+        "1 0",
+      );
+    } finally {
+      configureSilentLaunch(undefined);
+      vi.unstubAllEnvs();
     }
   });
 });

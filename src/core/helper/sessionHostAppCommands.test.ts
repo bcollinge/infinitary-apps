@@ -4,6 +4,7 @@ import { isBridgedAppTool } from "../axi/appToolRegistry";
 import { sandboxedCrewSpec } from "../axi/crewCommandTool";
 import { CONTRACT_CHANGES, changesWithout } from "../connection/contractChanges";
 import type { BoundTool } from "../session/tools";
+import { configureSilentLaunch } from "../silentLaunch";
 import type { SessionHostOptions } from "./sessionHost";
 
 // Intent: INF-9584's approved plan, part 6 (`switch`): with a runtime's switch
@@ -145,5 +146,23 @@ describe("a bare task command on a computer that runs work", () => {
     at.spec.appCommands = true;
     await at.open();
     expect(homes).toEqual([undefined]);
+  });
+});
+
+// Intent: the user's ask that every session open apps silently in the
+// background, on a computer that runs work too.
+describe("a conversation on a Mac that runs work and launches silently", () => {
+  it("opens with the variables, the app's open first and the line naming open --show", async () => {
+    const { commands } = channel();
+    const at = await placed({ commands });
+    configureSilentLaunch({ binDir: "/app/open-bin" });
+    try {
+      await at.open();
+    } finally {
+      configureSilentLaunch(undefined);
+    }
+    expect(at.opened[0]?.shell?.env).toMatchObject({ __LSDONTCONNECTTOLAUNCHSERVICESD: "1" });
+    expect(at.opened[0]?.shell?.path[0]).toBe("/app/open-bin");
+    expect(at.opened[0]?.instructions.base).toContain("open --show");
   });
 });
