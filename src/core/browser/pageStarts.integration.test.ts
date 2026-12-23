@@ -119,7 +119,7 @@ describe("a page's saved start", () => {
     async () => {
       // The run's own shell may carry them, which would pass this unguarded.
       for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) vi.stubEnv(name, undefined);
-      configureSilentLaunch({});
+      configureSilentLaunch({ binDir: "/app/open-bin" });
       const folders = scratchDir("infinitary-page-starts-");
       const starts = startsIn(folders);
       const port = await freePort();

@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { hostEnv, SILENT_LAUNCH_VARIABLES, withTaskShell } from "./hostEnv";
 import { hostPlatform } from "./platform";
@@ -9,16 +8,16 @@ import type { BundledGitApp } from "./workspace/bundledGit";
  * Apps a crew session starts on a Mac stay out of the person's Dock and take
  * no focus (docs/silent-launches.md): their environment carries
  * `SILENT_LAUNCH_VARIABLES`, and an `open` of the app's own comes first on
- * their search path (`scripts/open-launcher.m`), since `/usr/bin/open` asks
+ * their search path (`resources/open-bin/open`), since `/usr/bin/open` asks
  * macOS to launch with an icon whatever the caller's environment says.
  */
 
 type Shell = { env: Readonly<Record<string, string>>; path: readonly string[] };
 
-/** Set once macOS answered that it honors the variables; `binDir` when this build has the `open`. */
-let silent: { binDir?: string } | undefined;
+/** Set once macOS answered that it honors the variables. */
+let silent: { binDir: string } | undefined;
 
-export function configureSilentLaunch(config: { binDir?: string } | undefined): void {
+export function configureSilentLaunch(config: { binDir: string } | undefined): void {
   silent = config;
 }
 
@@ -29,12 +28,8 @@ export function configureSilentLaunch(config: { binDir?: string } | undefined): 
 export function withSilentLaunch(shell: Shell | undefined): Shell | undefined {
   if (!silent) return shell;
   return {
-    env: {
-      ...shell?.env,
-      ...SILENT_LAUNCH_VARIABLES,
-      ...(silent.binDir ? { INFINITARY_CREW_LAUNCH: silent.binDir } : {}),
-    },
-    path: [...(silent.binDir ? [silent.binDir] : []), ...(shell?.path ?? [])],
+    env: { ...shell?.env, ...SILENT_LAUNCH_VARIABLES },
+    path: [silent.binDir, ...(shell?.path ?? [])],
   };
 }
 
@@ -48,14 +43,16 @@ export function silentEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  * the captain asked to see still appears.
  */
 export function silentOpenLine(): string | undefined {
-  if (!silent?.binDir) return undefined;
+  if (!silent) return undefined;
   // i18n-exempt: served to a crewmate model, not shown to a person
-  return "Apps and browsers you start on this computer stay out of the Dock and take no focus, `open` included; open what the captain asked to see with `open --show`.";
+  return "Apps and browsers you start on this computer stay out of the Dock and take no focus. `open` does nothing here: run the app's own program (Name.app/Contents/MacOS), which stays out too, and keep `open --show` for what the captain asked to see.";
 }
 
-/** The directory whose one file is the crew's `open` (`scripts/build-open-launcher.ts`). */
+/** The directory whose one file is the crew's `open`. */
 export function openLauncherDir(app: BundledGitApp): string {
-  return app.packaged ? join(app.resourcesDir, "open-bin") : join(app.appDir, "vendor", "open-bin");
+  return app.packaged
+    ? join(app.resourcesDir, "open-bin")
+    : join(app.appDir, "resources", "open-bin");
 }
 
 /**
@@ -98,12 +95,6 @@ export async function adoptSilentLaunch(
     );
     return;
   }
-  const binDir = openLauncherDir(app);
-  const built = existsSync(join(binDir, "open"));
-  configureSilentLaunch(built ? { binDir } : {});
-  console.info(
-    built
-      ? "[host-env] silent launches: on"
-      : "[host-env] silent launches: on, without the app's `open`, which this build does not carry",
-  );
+  configureSilentLaunch({ binDir: openLauncherDir(app) });
+  console.info("[host-env] silent launches: on");
 }

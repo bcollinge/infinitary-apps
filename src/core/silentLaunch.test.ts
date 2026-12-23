@@ -12,7 +12,7 @@ import {
 // Intent: the user's ask that every session open apps silently in the
 // background, by a mechanism rather than a rule, while the person's own
 // launches behave as before. macOS itself is checked by the Mac test of the
-// `open` launcher (tests/open-launcher.test.ts).
+// crew's `open` (tests/open-launcher.test.ts).
 
 const APP = { packaged: true, appDir: "/app", resourcesDir: "/nowhere/Resources" };
 const VARIABLES = {
@@ -41,17 +41,10 @@ describe("a crew shell on a Mac that launches silently", () => {
     );
     expect(env).toEqual({
       ...VARIABLES,
-      INFINITARY_CREW_LAUNCH: "/app/open-bin",
       KEY: "k",
       PATH: "/app/open-bin:/app/axi-bin:/usr/bin",
     });
     expect(silentOpenLine()).toContain("open --show");
-  });
-
-  it("is told of no open --show where the build carries no launcher", () => {
-    configureSilentLaunch({});
-    expect(withSilentLaunch(undefined)).toEqual({ env: VARIABLES, path: [] });
-    expect(silentOpenLine()).toBeUndefined();
   });
 
   it("keeps the variables through a protected secret run", () => {

@@ -1,0 +1,13 @@
+#!/bin/sh
+# The `open` on a Mac crewmate's search path (docs/silent-launches.md). The real
+# one launches with a Dock icon whatever the caller's variables say, so where a
+# crew session started the caller it runs only for what was asked to be seen.
+if [ -n "$INFINITARY_CREW_LAUNCH" ]; then
+  if [ "$1" != --show ]; then
+    echo "open: not run, it would add a Dock icon; run the app's own program (Name.app/Contents/MacOS/...), which stays out of the Dock, or use open --show for what was asked to be seen" >&2
+    exit 1
+  fi
+  shift
+  unset __LSDONTCONNECTTOLAUNCHSERVICESD LSDONOTABORTIFNOASN INFINITARY_CREW_LAUNCH
+fi
+exec /usr/bin/open "$@"

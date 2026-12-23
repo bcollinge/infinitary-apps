@@ -32,3 +32,6 @@ resources/axi-bin/*.cmd text eol=crlf
 # line endings, and git apply then reads every line as differing from the LF
 # file pnpm installs.
 patches/*.patch -text
+
+# A Windows checkout would write this shell script with CRLF line endings.
+resources/open-bin/open text eol=lf

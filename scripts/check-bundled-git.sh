@@ -29,12 +29,6 @@ GIT_SHIM="$APP_DIR/Contents/Resources/git-bin/git"
 GIT_SHIM_KIND="$(file -b "$GIT_SHIM")"
 [[ "$GIT_SHIM_KIND" == *Mach-O*universal*arm64* && "$GIT_SHIM_KIND" == *x86_64* ]] \
   || fail "the app's git launcher (Contents/Resources/git-bin/git) is not a program for both arm64 and x86_64: $GIT_SHIM_KIND"
-OPEN_SHIM="$APP_DIR/Contents/Resources/open-bin/open"
-[[ -x "$OPEN_SHIM" ]] \
-  || fail "the crew's open launcher (Contents/Resources/open-bin/open) is missing or not executable"
-OPEN_SHIM_KIND="$(file -b "$OPEN_SHIM")"
-[[ "$OPEN_SHIM_KIND" == *Mach-O*universal*arm64* && "$OPEN_SHIM_KIND" == *x86_64* ]] \
-  || fail "the crew's open launcher (Contents/Resources/open-bin/open) is not a program for both arm64 and x86_64: $OPEN_SHIM_KIND"
 case "$(uname -m)" in
   arm64) HOST_GIT_ARCH=arm64 ;;
   *) HOST_GIT_ARCH=x64 ;;

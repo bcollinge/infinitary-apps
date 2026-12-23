@@ -205,7 +205,7 @@ describe.runIf(!windows)("a hook's apps", () => {
     // The run's own shell may carry them, which would pass this unguarded.
     vi.stubEnv("__LSDONTCONNECTTOLAUNCHSERVICESD", undefined);
     vi.stubEnv("LSDONOTABORTIFNOASN", undefined);
-    configureSilentLaunch({});
+    configureSilentLaunch({ binDir: "/app/open-bin" });
     try {
       await expectWent(
         'printf "%s %s" "$__LSDONTCONNECTTOLAUNCHSERVICESD" "$LSDONOTABORTIFNOASN" >&2; exit 1',

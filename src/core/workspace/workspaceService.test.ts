@@ -93,7 +93,7 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     vi.stubEnv("__LSDONTCONNECTTOLAUNCHSERVICESD", undefined);
     vi.stubEnv("LSDONOTABORTIFNOASN", undefined);
     const { workspace, ws } = await worktreeWithLockfile(bin);
-    configureSilentLaunch({});
+    configureSilentLaunch({ binDir: "/app/open-bin" });
     try {
       await workspace.installDependencies(ws.cwd);
     } finally {
