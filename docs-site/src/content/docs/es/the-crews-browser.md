@@ -3,7 +3,7 @@ source:
   start:
     "97a4321c6dc93ec5"
   "#a-tasks-own-browser":
-    "3ee678d55900e96f"
+    "b488c624ea238495"
   "#how-it-finds-pages":
     "07592330cd06580f"
   "#watch-it-work":
@@ -47,8 +47,8 @@ Empieza vacío y sin sesión iniciada en nada, separado de tu propio navegador, 
 Cuando Google Chrome o Microsoft Edge está instalado en esa computadora, el navegador de la tarea se ejecuta en él, separado de la misma forma; si no, usa el de Infinitary.
 Google rechaza el inicio de sesión en un navegador integrado en una app, así que iniciar sesión en Google en el navegador de una tarea necesita Google Chrome en esa computadora; sin él, la línea bajo el campo de dirección lo dice.
 En una computadora que administra tu organización, su administrador puede exigir Chrome o Edge: entonces cada navegador empieza con un perfil nuevo bajo la política de navegador de la organización y, si ninguno se puede usar, el navegador no se abre, y el tripulante y la pestaña Navegador dicen por qué.
-Su ventana sigue minimizada, y las fotos que el tripulante toma de la página nunca la traen a tu pantalla.
-Puede aparecer un instante cuando un sitio abre una segunda página, y en Linux también cuando se abre el navegador.
+En un Mac funciona sin ninguna ventana, así que no añade nada a tu Dock. En Windows y Linux su ventana sigue minimizada, y las fotos que el tripulante toma de la página nunca la traen a tu pantalla.
+Allí puede aparecer un instante cuando un sitio abre una segunda página, y en Linux también cuando se abre el navegador.
 Nada de lo que pide una página se abre en tu propio navegador ni en otra app.
 También se rechaza un inicio de sesión que intenta abrir una app de tu computadora, como un autenticador.
 Mientras tienes el control, la línea bajo la barra de direcciones lo dice: inicia sesión de otra forma, como con un código.
@@ -60,7 +60,7 @@ El navegador de un tripulante puede abrir:
 - un sitio de la red de tu oficina, de tu casa o de tu VPN, una vez que lo agregas en [Sitios privados](#private-sites).
 
 Mientras el tripulante lo maneja, el navegador rechaza una página que pide tu cámara, tu micrófono, tu portapapeles o tus notificaciones.
-A un sitio que pide una llave de acceso se le dice que no hay ninguna, así que ofrece otra forma, como una contraseña o un código.
+A un sitio que pide una llave de acceso se le dice que no hay ninguna, así que ofrece otra forma, como una contraseña o un código. En un Mac ocurre lo mismo mientras tú tienes el control.
 Cuando una página necesita un inicio de sesión, un código o un pago, el tripulante te pregunta ([más abajo](#when-a-page-needs-you)).
 
 El navegador se detiene cuando el tripulante lo cierra, cuando presionas **Detener el navegador**, cuando se cierra su tarea, tras 30 minutos sin uso mientras nadie lo mira, o cuando se cierra Infinitary.

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -27,6 +27,7 @@ import {
   type HostPageDialog,
   type HostPopup,
 } from "@core/host";
+import { personEnv } from "@core/hostEnv";
 import { createOrgTelemetry } from "@core/usageReport/createOrgTelemetry";
 import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -317,12 +318,10 @@ function engine(
   dir = scratchDir("chrome-engine-"),
   kept?: { kept: true },
   claims?: (url: string) => boolean,
-  ownBrowser?: (url: string | undefined) => void,
 ): ChromeEngine {
   const made = createChromeEngine({
     ...kept,
     ...(claims ? { claims } : {}),
-    ...(ownBrowser ? { ownBrowser } : {}),
     executable: () => chrome,
     platform: process.platform,
     profileDir: join(dir, "profile"),
@@ -439,6 +438,29 @@ async function opening(
 const secondPages: HostBrowserPage[] = [];
 const local = (path: string): string => `http://127.0.0.1:${site.port}${path}`;
 
+/**
+ * How many windows are on the screen for the Chrome on `dir`'s profile, from
+ * macOS's own window list: a headless Chrome reports a window state of its own
+ * making, which says nothing of the screen.
+ */
+function macWindows(pids: readonly number[]): number {
+  const script =
+    'ObjC.import("CoreGraphics"); ObjC.bindFunction("CFMakeCollectable", ["id", ["void *"]]); JSON.stringify(ObjC.deepUnwrap($.CFMakeCollectable($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID))).map((w) => w.kCGWindowOwnerPID))';
+  const owners = JSON.parse(
+    execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" }),
+  ) as number[];
+  return owners.filter((pid) => pids.includes(pid)).length;
+}
+
+function chromeProcesses(dir: string): number[] {
+  return execFileSync("/usr/bin/pgrep", ["-f", `user-data-dir=${join(dir, "profile")}`], {
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(Boolean)
+    .map(Number);
+}
+
 async function until<T>(read: () => T | undefined | Promise<T | undefined>): Promise<T> {
   for (let round = 0; round < 100; round++) {
     const value = await read();
@@ -510,22 +532,44 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     expect(facts.ua).not.toMatch(/Electron|Headless|infinitary/i);
     // The page is sized, not Chrome's window, whose own bars take room of their own.
     expect({ width: facts.width, height: facts.height }).toEqual({ width: 1280, height: 800 });
-    const reading = running.pages()[0];
-    expect(await reading?.shown()).toBe(false);
     const picture = await page.capture({ fullPage: false });
     expect(picture).toMatchObject({ width: 1280, height: 800 });
-    expect(await reading?.shown()).toBe(false);
     page.close();
     await running.stop();
     expect(existsSync(join(dir, "downloads"))).toBe(false);
   });
+
+  // The captain's report that task browsers "get added to the dock", and the
+  // card "May I run crewmates' browsers with no window at all?": on a Mac the
+  // Chrome has no window on screen and macOS does not count it as running.
+  it.runIf(process.platform === "darwin")(
+    "puts no window on a Mac's screen and no Chrome in its list of running apps",
+    async () => {
+      const dir = scratchDir("chrome-engine-");
+      const kept = engine(dir, { kept: true });
+      const page = await kept.open((await opening()).open);
+      await page.load(local("/"));
+      const pids = chromeProcesses(dir);
+      expect(pids.length).toBeGreaterThan(0);
+      expect(macWindows(pids)).toBe(0);
+      // Under a crew shell's variables lsappinfo lists nothing, which would pass for any Chrome.
+      const listed = execFileSync("/usr/bin/lsappinfo", ["list"], {
+        env: personEnv(),
+        encoding: "utf8",
+      });
+      expect(listed).toContain("pid = ");
+      expect(pids.filter((pid) => new RegExp(`pid = ${pid}\\b`).test(listed))).toEqual([]);
+      page.close();
+    },
+  );
 
   // INF-9921's approved plan, approach stop-flashes: on Linux a picture
   // never brings Chrome's minimized window onto the screen, which it did
   // for every picture before; Mac and Windows never did.
   it("takes every picture of a long page without bringing its window onto the screen", async () => {
     const { open } = await opening();
-    const running = engine();
+    const dir = scratchDir("chrome-engine-");
+    const running = engine(dir);
     const page = await running.open(open);
     await page.load(local("/long"));
     const reading = running.pages()[0];
@@ -533,9 +577,16 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     await reading.evaluate("window.scrollTo(0, 3000)");
     let pictured = false;
     let shown = 0;
+    const pids = process.platform === "darwin" ? chromeProcesses(dir) : [];
     const watching = (async () => {
       while (!pictured) {
-        if (await reading.shown()) shown += 1;
+        if (process.platform !== "darwin") {
+          if (await reading.shown()) shown += 1;
+          continue;
+        }
+        shown += macWindows(pids);
+        // The window list is read without waiting, so the capture gets its turn here.
+        await new Promise((resolve) => setImmediate(resolve));
       }
     })();
     const view = await page.capture({ fullPage: false });
@@ -961,129 +1012,11 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
   });
 });
 
-/**
- * What macOS does to a running Chrome of the app's when the person's own
- * is not running, as another start of the same Chrome on the same profile
- * does on every computer: it hands the running one a link to open, or with
- * none, a new window. The start exits once it has handed it on.
- */
-async function startAgain(dir: string, url?: string): Promise<void> {
-  const again = spawn(
-    chrome ?? "",
-    [`--user-data-dir=${join(dir, "profile")}`, ...(url ? [url] : [])],
-    {
-      env: chromiumTempEnv(),
-      stdio: "ignore",
-    },
-  );
-  await new Promise<void>((resolve) => again.once("exit", () => resolve()));
-}
-
-// Outside request #1044: a task browser's Chrome took the person's Dock
-// clicks and links on a Mac, and the person's own Chrome never opened.
-describe.skipIf(!chrome)("the person's own browser, never a task browser's Chrome", () => {
-  it.each([
-    ["an empty context", undefined],
-    ["the kept profile", { kept: true }],
-  ] as const)(
-    "hands a link another app sent Chrome to the person's own browser, never a page of a task browser, in %s",
-    async (_where, kept) => {
-      secondPages.length = 0;
-      const handed: (string | undefined)[] = [];
-      const dir = scratchDir("chrome-engine-");
-      const { open, recorded } = await opening({ popups: true });
-      const running = engine(dir, kept, undefined, (url) => handed.push(url));
-      const page = await running.open(open);
-      await page.load(local("/"));
-      await startAgain(dir, local("/outside"));
-      await until(() => handed.length > 0 || undefined);
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      expect(handed).toEqual([local("/outside")]);
-      expect(recorded.popups).toEqual([]);
-      expect(secondPages).toEqual([]);
-      expect(running.pages().map((reading) => reading.url())).toEqual([local("/")]);
-      page.close();
-    },
-  );
-
-  it("opens the person's own browser for a Dock click on the kept profile's Chrome with no browser open", async () => {
-    const handed: (string | undefined)[] = [];
-    const dir = scratchDir("chrome-engine-");
-    const { open } = await opening();
-    const kept = engine(dir, { kept: true }, undefined, (url) => handed.push(url));
-    const page = await kept.open(open);
-    page.close();
-    await until(() => kept.pages().length === 0 || undefined);
-    await startAgain(dir);
-    await until(() => handed.length > 0 || undefined);
-    expect(handed).toEqual([undefined]);
-    await until(() => kept.pages().length === 0 || undefined);
-  });
-
-  it("puts a task window brought out of the Dock back, and opens the person's own browser instead", async () => {
-    const handed: (string | undefined)[] = [];
-    const { open } = await opening();
-    const running = engine(undefined, undefined, undefined, (url) => handed.push(url));
-    const page = await running.open(open);
-    await page.load(local("/"));
-    const reading = running.pages()[0];
-    await reading?.undock();
-    await until(() => handed.length > 0 || undefined);
-    expect(handed).toEqual([undefined]);
-    expect(await until(async () => (await reading?.shown()) === false || undefined)).toBe(true);
-    page.close();
-  });
-
-  // Outside request #1988: on a Mac, Chrome reads a zoomed window as
-  // maximized even in the Dock, and so every later window of a profile that
-  // kept a zoomed window's frame, and the person's own Chrome opened every
-  // 3 s with no click (a lab counted 10 in 30 s in the kept profile).
-  it.runIf(process.platform === "darwin")(
-    "leaves a zoomed task window in the Dock handing the person's own browser nothing, and opens it once for a Dock click",
-    { timeout: 30_000 },
-    async () => {
-      const dir = scratchDir("chrome-engine-");
-      // A person zooms a task window out of the Dock; Chrome keeps its frame
-      // in the profile as the window closes.
-      const before = engine(dir, { kept: true });
-      const first = await before.open((await opening()).open);
-      const zoomed = before.pages()[0];
-      await zoomed?.undock();
-      await until(async () => (await zoomed?.windowState()) === "normal" || undefined);
-      await zoomed?.zoom();
-      await until(async () => (await zoomed?.windowState()) === "maximized" || undefined);
-      first.close();
-      await until(() => before.pages().length === 0 || undefined);
-      await before.stop();
-
-      const handed: (string | undefined)[] = [];
-      const kept = engine(dir, { kept: true }, undefined, (url) => handed.push(url));
-      const page = await kept.open((await opening()).open);
-      await page.load(local("/"));
-      const reading = kept.pages()[0];
-      expect(await reading?.windowState()).toBe("maximized");
-      // The watcher holds for 1.5 s after a page opens, then looks every 0.3 s.
-      await new Promise((resolve) => setTimeout(resolve, 3_000));
-      expect(handed).toEqual([]);
-      expect(await reading?.shown()).toBe(false);
-
-      await reading?.undock();
-      await until(() => handed.length > 0 || undefined);
-      expect(handed).toEqual([undefined]);
-      expect(await until(async () => (await reading?.shown()) === false || undefined)).toBe(true);
-      // Still zoomed: the window that came out read maximized too.
-      expect(await reading?.windowState()).toBe("maximized");
-      page.close();
-    },
-  );
-
-  it("opens a page's own second page and new tab as the browser's, handing the person's own browser nothing", async () => {
+describe.skipIf(!chrome)("a page's own second page and new tab in Google Chrome", () => {
+  it("opens both as the browser's", async () => {
     secondPages.length = 0;
-    const handed: (string | undefined)[] = [];
     const { open, recorded } = await opening({ popups: true });
-    const page = await engine(undefined, undefined, undefined, (url) => handed.push(url)).open(
-      open,
-    );
+    const page = await engine().open(open);
     await page.load(local("/opens"));
     await press(page, "Open");
     await until(() => secondPages[0]);
@@ -1094,7 +1027,6 @@ describe.skipIf(!chrome)("the person's own browser, never a task browser's Chrom
     await until(() => tab.url().endsWith("/sent") || undefined);
     await new Promise((resolve) => setTimeout(resolve, 2_000));
     expect(recorded.popups).toHaveLength(2);
-    expect(handed).toEqual([]);
     page.close();
   });
 });

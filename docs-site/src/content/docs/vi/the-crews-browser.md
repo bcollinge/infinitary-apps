@@ -3,7 +3,7 @@ source:
   start:
     "97a4321c6dc93ec5"
   "#a-tasks-own-browser":
-    "3ee678d55900e96f"
+    "b488c624ea238495"
   "#how-it-finds-pages":
     "07592330cd06580f"
   "#watch-it-work":
@@ -47,8 +47,8 @@ Nó bắt đầu trống và chưa đăng nhập vào đâu cả, tách biệt v
 Khi Google Chrome hoặc Microsoft Edge được cài trên máy tính đó, trình duyệt của tác vụ chạy trong đó, cũng tách biệt như vậy; nếu không, nó dùng trình duyệt riêng của Infinitary.
 Google từ chối đăng nhập trong trình duyệt tích hợp vào ứng dụng, nên muốn đăng nhập Google trong trình duyệt của tác vụ thì máy tính đó cần có Google Chrome; nếu không có, dòng bên dưới ô địa chỉ sẽ cho biết.
 Trên máy tính do tổ chức của bạn quản lý, quản trị viên có thể yêu cầu dùng Chrome hoặc Edge: khi đó mỗi trình duyệt khởi động với một hồ sơ mới theo chính sách trình duyệt của tổ chức, và nếu không dùng được cái nào, trình duyệt không mở, đồng thời thủy thủ và thẻ Trình duyệt cho biết lý do.
-Cửa sổ của nó luôn được thu nhỏ, và việc thủy thủ chụp ảnh trang không bao giờ đưa nó lên màn hình của bạn.
-Nó có thể hiện ra trong chốc lát khi một trang web mở trang thứ hai, và trên Linux cũng vậy khi trình duyệt mở ra.
+Trên Mac, nó chạy mà không có cửa sổ nào, nên không thêm gì vào Dock của bạn. Trên Windows và Linux, cửa sổ của nó luôn được thu nhỏ, và việc thủy thủ chụp ảnh trang không bao giờ đưa nó lên màn hình của bạn.
+Ở đó nó có thể hiện ra trong chốc lát khi một trang web mở trang thứ hai, và trên Linux cũng vậy khi trình duyệt mở ra.
 Không có gì mà một trang yêu cầu được mở trong trình duyệt của bạn hay trong ứng dụng khác.
 Một lần đăng nhập cố mở ứng dụng trên máy tính của bạn, chẳng hạn ứng dụng xác thực, cũng bị từ chối.
 Khi bạn đang điều khiển, dòng dưới thanh địa chỉ sẽ cho biết: hãy đăng nhập theo cách khác, chẳng hạn bằng mã.
@@ -60,7 +60,7 @@ Trình duyệt của một thủy thủ có thể mở:
 - một trang trên mạng văn phòng, mạng gia đình hoặc VPN của bạn, khi bạn đã liệt kê nó trong [Trang riêng tư](#private-sites).
 
 Khi thủy thủ đang điều khiển, trình duyệt từ chối trang nào yêu cầu camera, micrô, bộ nhớ tạm hoặc thông báo của bạn.
-Một trang yêu cầu passkey sẽ được báo là không có, nên trang đó đưa ra cách khác, chẳng hạn mật khẩu hoặc mã.
+Một trang yêu cầu passkey sẽ được báo là không có, nên trang đó đưa ra cách khác, chẳng hạn mật khẩu hoặc mã. Trên Mac, điều này cũng đúng khi bạn đang điều khiển.
 Khi một trang cần đăng nhập, mã hoặc thanh toán, thủy thủ sẽ hỏi bạn ([bên dưới](#when-a-page-needs-you)).
 
 Trình duyệt dừng khi thủy thủ đóng nó, khi bạn nhấn **Dừng trình duyệt**, khi tác vụ của nó đóng, sau 30 phút không dùng trong lúc không ai theo dõi, hoặc khi Infinitary thoát.
