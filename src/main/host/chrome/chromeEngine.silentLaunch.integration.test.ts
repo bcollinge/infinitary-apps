@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import type { HostBrowserOpen } from "@core/host";
 import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,22 +8,24 @@ import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { type ChromeEngine, createChromeEngine } from "./chromeEngine";
 
 /**
- * How an app a crew session started runs its task browser's Chrome, read from
- * what the engine asks of a stand-in, so no browser opens here.
- * Intent: the approved plan for silent crew launches, "a crew-run Infinitary
- * must not start its task browser minimized while the variables are set", and
- * the user's ask that sessions open a browser silently in the background: a
- * Mac puts a minimized window in the Dock even under the variables, and keeps
- * part of one moved off the screen in sight, so only headless shows nothing.
- * No window there means no passkey prompt to wait on, and no click that could
- * call for the person's own browser.
+ * How a Mac's engine runs its task browser's Chrome, read from what it asks of
+ * a stand-in, so no browser opens here.
+ * Intent: the captain's report that task browsers' windows "get added to the
+ * dock", and the card "May I run crewmates' browsers with no window at all?":
+ * no window, the variables that keep macOS from counting it as running, the
+ * installed Chrome's normal name, and no window to show for a passkey.
  */
 
-type Command = { method?: string; params?: Record<string, unknown>; started?: string[] };
+type Command = {
+  method?: string;
+  params?: Record<string, unknown>;
+  started?: string[];
+  env?: NodeJS.ProcessEnv;
+};
 
 /** Records its launch flags and each command, and attaches the page a browser asks for. */
 const standIn = (record: string) => `const fs = require("node:fs");
-fs.appendFileSync(${JSON.stringify(record)}, JSON.stringify({ started: process.argv.slice(2) }) + "\\n");
+fs.appendFileSync(${JSON.stringify(record)}, JSON.stringify({ started: process.argv.slice(2), env: process.env }) + "\\n");
 const out = fs.createWriteStream(null, { fd: 4 });
 const say = (message) => out.write(JSON.stringify(message) + "\\0");
 const results = {
@@ -44,9 +46,6 @@ fs.createReadStream(null, { fd: 3 }).on("data", (chunk) => {
     if (method === "Target.createTarget") {
       say({ method: "Target.attachedToTarget", params: { sessionId: "S1", waitingForDebugger: true,
         targetInfo: { targetId: "T1", type: "page", browserContextId: "C1", url: "about:blank" } } });
-      // A link from another app, which the person's own browser is handed.
-      say({ method: "Target.attachedToTarget", params: { sessionId: "S2", waitingForDebugger: true,
-        targetInfo: { targetId: "T2", type: "page", url: "https://elsewhere.example/" } } });
     }
     say({ id, result: results[method] ?? {} });
   }
@@ -78,12 +77,23 @@ const OPEN: HostBrowserOpen = {
   onAsk: async () => false,
 };
 
+/** The version lines of an installed Google Chrome's Info.plist. */
+const INFO_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0">
+<dict>
+\t<key>CFBundleShortVersionString</key>
+\t<string>159.0.8154.113</string>
+</dict>
+</plist>
+`;
+
 /** How a Mac's engine started Chrome and what it asked about its window to open one page. */
 async function windowsAsked(env: NodeJS.ProcessEnv) {
   const dir = scratchDir("chrome-silent-");
   const record = join(dir, "commands.jsonl");
-  const executable = join(dir, "chrome");
-  const handed: (string | undefined)[] = [];
+  const executable = join(dir, "Contents", "MacOS", "chrome");
+  mkdirSync(dirname(executable), { recursive: true });
+  writeFileSync(join(dir, "Contents", "Info.plist"), INFO_PLIST);
   writeNodeStandIn(executable, standIn(record));
   const engine = createChromeEngine({
     executable: () => executable,
@@ -98,9 +108,6 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
       clear: () => undefined,
       empty: () => true,
     },
-    ownBrowser: (url) => {
-      handed.push(url);
-    },
     log: () => undefined,
   });
   engines.push(engine);
@@ -112,10 +119,12 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line) as Command);
+  const start = asked.find((each) => each.started);
   return {
-    headless: asked.find((each) => each.started)?.started?.includes("--headless=new"),
+    headless: start?.started?.includes("--headless=new"),
+    userAgent: start?.started?.find((flag) => flag.startsWith("--user-agent=")),
+    env: start?.env,
     opened: asked.find((each) => each.method === "Target.createTarget")?.params,
-    handed,
     offersItsWindow: page.showWindow !== undefined,
     moved: asked
       .filter((each) => each.method === "Browser.setWindowBounds")
@@ -130,13 +139,16 @@ function ordinary(): NodeJS.ProcessEnv {
   return env;
 }
 
-describe("the task browser of an app a crew session started", () => {
-  it("runs Chrome headless, with no window to move and none for the person's browser", async () => {
-    const asked = await windowsAsked({ ...ordinary(), ...SILENT_LAUNCH_VARIABLES });
+describe("a Mac's task browser", () => {
+  it("runs Chrome headless under its normal name, with no window to move or show", async () => {
+    const asked = await windowsAsked(ordinary());
     expect(asked.headless).toBe(true);
+    expect(asked.env).toMatchObject(SILENT_LAUNCH_VARIABLES);
+    expect(asked.userAgent).toBe(
+      "--user-agent=Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
+    );
     expect(asked.opened).not.toHaveProperty("windowState");
     expect(asked.moved).toEqual([]);
     expect(asked.offersItsWindow).toBe(false);
-    expect(asked.handed).toEqual([]);
   });
 });
