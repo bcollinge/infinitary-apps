@@ -2,24 +2,26 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HostBrowserOpen } from "@core/host";
 import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { writeNodeStandIn } from "../../../../tests/helpers/nodeStandIn";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { type ChromeEngine, createChromeEngine } from "./chromeEngine";
 
 /**
- * Where an app a crew session started puts its task browser's windows, read
- * from what the engine asks of a stand-in Chrome, so no window opens here.
+ * How an app a crew session started runs its task browser's Chrome, read from
+ * what the engine asks of a stand-in, so no browser opens here.
  * Intent: the approved plan for silent crew launches, "a crew-run Infinitary
- * must not start its task browser minimized while the variables are set": a
- * Mac puts a minimized window in the Dock even then, and Chrome still reads it
- * back as normal, so only the request shows it.
+ * must not start its task browser minimized while the variables are set", and
+ * the user's ask that sessions open a browser silently in the background: a
+ * Mac puts a minimized window in the Dock even under the variables, and keeps
+ * part of one moved off the screen in sight, so only headless shows nothing.
  */
 
-type Command = { method: string; params?: Record<string, unknown> };
+type Command = { method?: string; params?: Record<string, unknown>; started?: string[] };
 
-/** Records each command, and attaches the page a browser asks for. */
+/** Records its launch flags and each command, and attaches the page a browser asks for. */
 const standIn = (record: string) => `const fs = require("node:fs");
+fs.appendFileSync(${JSON.stringify(record)}, JSON.stringify({ started: process.argv.slice(2) }) + "\\n");
 const out = fs.createWriteStream(null, { fd: 4 });
 const say = (message) => out.write(JSON.stringify(message) + "\\0");
 const results = {
@@ -71,7 +73,7 @@ const OPEN: HostBrowserOpen = {
   onAsk: async () => false,
 };
 
-/** What a Mac's engine asked about its window while it opened one page. */
+/** How a Mac's engine started Chrome and what it asked about its window to open one page. */
 async function windowsAsked(env: NodeJS.ProcessEnv) {
   const dir = scratchDir("chrome-silent-");
   const record = join(dir, "commands.jsonl");
@@ -93,19 +95,16 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
     log: () => undefined,
   });
   engines.push(engine);
+  // The window is put away, or left alone, before the page is handed over.
   await engine.open(OPEN);
-  const asked = () =>
-    (existsSync(record) ? readFileSync(record, "utf8") : "")
-      .split("\n")
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as Command);
-  // The window is put away after the page is handed over.
-  await vi.waitFor(() =>
-    expect(asked().map((each) => each.method)).toContain("Browser.setWindowBounds"),
-  );
+  const asked = (existsSync(record) ? readFileSync(record, "utf8") : "")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Command);
   return {
-    opened: asked().find((each) => each.method === "Target.createTarget")?.params,
-    moved: asked()
+    headless: asked.find((each) => each.started)?.started?.includes("--headless=new"),
+    opened: asked.find((each) => each.method === "Target.createTarget")?.params,
+    moved: asked
       .filter((each) => each.method === "Browser.setWindowBounds")
       .map((each) => each.params?.bounds),
   };
@@ -119,14 +118,16 @@ function ordinary(): NodeJS.ProcessEnv {
 }
 
 describe("the task browser of an app a crew session started", () => {
-  it("opens and keeps its window off to the side, never minimized", async () => {
+  it("runs Chrome headless and never minimizes or moves a window", async () => {
     const asked = await windowsAsked({ ...ordinary(), ...SILENT_LAUNCH_VARIABLES });
-    expect(asked.opened).toMatchObject({ windowState: "normal", left: -4000, top: -4000 });
-    expect(asked.moved).toEqual([{ left: -4000, top: -4000 }]);
+    expect(asked.headless).toBe(true);
+    expect(asked.opened).not.toHaveProperty("windowState");
+    expect(asked.moved).toEqual([]);
   });
 
-  it("still minimizes it in an app the person started", async () => {
+  it("still minimizes a window in an app the person started", async () => {
     const asked = await windowsAsked(ordinary());
+    expect(asked.headless).toBe(false);
     expect(asked.opened).toMatchObject({ windowState: "minimized" });
     expect(asked.moved).toEqual([{ windowState: "minimized" }]);
   });

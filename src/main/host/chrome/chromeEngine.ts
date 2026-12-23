@@ -28,8 +28,8 @@ import { browserNames } from "./findChrome";
  * that runs the task, started once for every task browser there, with a
  * profile folder of the app's own and no first window, driven over its
  * private pipe. Each browser is a separate empty context of that Chrome,
- * with its own window, minimized except where a crew session started the app
- * (docs/silent-launches.md), and the browser's connection guard as its
+ * with its own minimized window (none where a crew session started the app,
+ * docs/silent-launches.md) and the browser's connection guard as its
  * proxy, and goes with everything it holds when it closes; Chrome stops
  * once no browser is open. The kept profile's Chrome is the exception: it
  * runs until the app quits or Remove all empties it.
@@ -292,11 +292,6 @@ const PERMISSIONS = [
   "local-network-access",
 ];
 
-/** Where a window that is never minimized waits: far left, though macOS keeps 40 points of it on. */
-const OFF_SCREEN = { left: -4000, top: -4000 };
-/** Where such a window comes to when the person must answer in it. */
-const ON_SCREEN = { left: 80, top: 80 };
-
 export type ChromeEngineOptions = {
   browser?: InstalledBrowser;
   /** Where Chrome is on this computer, or nothing when it is not installed. */
@@ -472,17 +467,16 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   /** A context as Chrome names it: the kept profile's is its default, which goes unnamed. */
   const contextOf = (context: Context): { browserContextId?: string } =>
     options.kept ? {} : { browserContextId: context.id };
-  // A crew session started this app, so Chrome skips its check-in with macOS
-  // (`SILENT_LAUNCH_VARIABLES`), and a Mac still puts a window it minimizes in
-  // the Dock: its windows wait at the screen's left edge instead
-  // (docs/silent-launches.md).
-  const silentLaunch = (): boolean =>
+  // A crew session started this app, so its Chrome runs headless: a Mac puts a
+  // minimized window in the Dock even from an app that skipped its check-in
+  // (`SILENT_LAUNCH_VARIABLES`), and keeps part of a window moved off the
+  // screen in sight (docs/silent-launches.md).
+  const headless = (): boolean =>
     options.platform === "darwin" &&
     options.env().__LSDONTCONNECTTOLAUNCHSERVICESD ===
       SILENT_LAUNCH_VARIABLES.__LSDONTCONNECTTOLAUNCHSERVICESD;
   /** How a task browser's window opens. */
-  const openedAs = () =>
-    silentLaunch() ? { windowState: "normal", ...OFF_SCREEN } : { windowState: "minimized" };
+  const openedAs = () => (headless() ? {} : { windowState: "minimized" });
   let running: Promise<Running> | undefined;
   let current: Running | undefined;
   let opening = 0;
@@ -555,7 +549,10 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     try {
       child = spawn(
         executable,
-        chromeArguments(options.profileDir, options.platform, proxy, browser),
+        [
+          ...chromeArguments(options.profileDir, options.platform, proxy, browser),
+          ...(headless() ? ["--headless=new"] : []),
+        ],
         {
           // Chrome starts in its own folder, so nothing it starts that outlives
           // it keeps the app's folder as its own.
@@ -941,10 +938,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
 
   /** Chrome's window goes to the Dock, and stays there until the host brings it out. */
   const dock = async (state: Running, windowId: number): Promise<void> => {
-    if (silentLaunch()) {
-      await place(state, windowId, OFF_SCREEN);
-      return;
-    }
+    if (headless()) return;
     try {
       await state.pipe.send("Browser.setWindowBounds", {
         windowId,
@@ -955,17 +949,6 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       // A window that closed, with its last page, stays nowhere.
       state.docked.delete(windowId);
     }
-  };
-
-  /** Puts a window that is not minimized at these screen coordinates; a closed one stays nowhere. */
-  const place = async (
-    state: Running,
-    windowId: number,
-    at: { left: number; top: number },
-  ): Promise<void> => {
-    await state.pipe
-      .send("Browser.setWindowBounds", { windowId, bounds: at })
-      .catch(() => undefined);
   };
 
   /** A page Chrome attached and holds before it runs: a browser's first, or one a page opened. */
@@ -1173,7 +1156,6 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         windowId,
         bounds: { windowState: "normal" },
       });
-      if (silentLaunch()) await place(state, windowId, ON_SCREEN);
       await state.pipe.send("Page.bringToFront", {}, sessionId);
     } catch {
       // A page already gone has no window to show.

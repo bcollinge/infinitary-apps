@@ -35,8 +35,10 @@ It reads `-a`, `-b`, `-e`, `-t`, `-f`, `-F`, `-g`, `-j`, `-n`, `-R`, `-u`, `-W`,
 
 ## The task browser
 
-A Mac puts a minimized window in the Dock even when its app has no icon there, and Chrome still reads that window back as normal.
-An Infinitary that a crew session started never minimizes its task browser's windows: it keeps them at the screen's left edge, where macOS does not draw them.
+An Infinitary that a crew session started runs its task browser's Chrome headless (`src/main/host/chrome/chromeEngine.ts`).
+A Mac puts a minimized window in the Dock even when its app has no icon there, and keeps 40 points of a window moved off the screen in sight, so no window is safe.
+In that copy sites see `HeadlessChrome`, no passkey prompt appears, and there is no window to bring up for a sign-in.
+An Infinitary the person started runs Chrome as before.
 
 ## What it does not cover
 
@@ -54,4 +56,4 @@ A check of the Dock counts window tiles as well as app icons.
 The Dock's log names both, as `Inserting tile` for `handleDockEventMinimizeWindows` (a window) or `_handleLaunchNotification` (an app).
 Under the variables `lsappinfo` returns nothing and AppleScript's "is running" answers false, so those checks run without them.
 A test that reads either takes them out first (`tests/mac-app-launcher.test.ts`).
-In a crewmate's shell on a Mac, the real-Chrome checks that expect a minimized window, or click inside a frame from another site, fail (`src/main/host/chrome/chromeEngine.integration.test.ts`).
+In a crewmate's shell on a Mac, the real-Chrome checks that expect a window or Google Chrome's own name fail (`src/main/host/chrome/chromeEngine.integration.test.ts`).
