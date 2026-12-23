@@ -17,6 +17,7 @@ import { killGroup } from "../jobs/jobManager";
 import { windowsBash } from "../pi/windowsBash";
 import { processRoots } from "../placed/processRoots";
 import { hostPlatform } from "../platform";
+import { silentEnvironment } from "../silentLaunch";
 import { asTaskProgram } from "../taskPrograms";
 import { atUtilityQos } from "../utilityQos";
 import { type AnswerProbe, type AnswerTarget, probeLoopback } from "./pageAnswers";
@@ -154,7 +155,7 @@ export class PageStarts {
       const fd = openSync(log, "a", 0o600);
       // Below the window's priority, first for the system's out-of-memory
       // killer on Linux, in a process group of its own, with the person's
-      // environment and the folder the crewmate saved it in.
+      // environment, silent on a Mac as the crewmate's shell is, and the folder the crewmate saved it in.
       const qos = atUtilityQos(sh, ["-c", start.command]);
       const command = asTaskProgram(qos.file, qos.args, platform, {
         owner: taskId,
@@ -163,7 +164,7 @@ export class PageStarts {
       try {
         child = spawn(command.file, command.args, {
           cwd: start.folder,
-          env: hostEnv(),
+          env: silentEnvironment(hostEnv()),
           detached: true,
           windowsHide: true,
           stdio: ["ignore", fd, fd],

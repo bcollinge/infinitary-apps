@@ -16,6 +16,7 @@ import { emptyService, service } from "../../../tests/helpers/workspaceServices"
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { writeLoginShellStub } from "../loginShellStub";
 import { appPathsFor } from "../paths";
+import { configureSilentLaunch } from "../silentLaunch";
 import { git } from "./git";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
 import { keptRefFor, WorkspaceService } from "./workspaceService";
@@ -75,6 +76,31 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     const result = await workspace.installDependencies(ws.cwd);
     expect(result.outcome).toBe("offline");
     expect(stub.calls()).toEqual([[realpathSync(ws.cwd), "install --frozen-lockfile --offline"]]);
+  });
+
+  // Intent: the user's ask that every session open apps silently: a package's
+  // install script runs for a task, before its session.
+  it("installs with the variables that keep a script's apps out of a Mac's Dock", async () => {
+    const dir = scratchDir("infinitary-pnpm-");
+    const bin = join(dir, "pnpm-env.sh");
+    const seen = join(dir, "seen");
+    writeFileSync(
+      bin,
+      `#!/bin/sh\necho "$__LSDONTCONNECTTOLAUNCHSERVICESD $LSDONOTABORTIFNOASN" > "${seen}"\n`,
+    );
+    chmodSync(bin, 0o755);
+    // The run's own shell may carry them, which would pass this unguarded.
+    vi.stubEnv("__LSDONTCONNECTTOLAUNCHSERVICESD", undefined);
+    vi.stubEnv("LSDONOTABORTIFNOASN", undefined);
+    const { workspace, ws } = await worktreeWithLockfile(bin);
+    configureSilentLaunch({ binDir: "/app/open-bin" });
+    try {
+      await workspace.installDependencies(ws.cwd);
+    } finally {
+      configureSilentLaunch(undefined);
+      vi.unstubAllEnvs();
+    }
+    expect(readFileSync(seen, "utf8")).toBe("1 0\n");
   });
 
   function directoryWithLockfile(pnpm: string) {

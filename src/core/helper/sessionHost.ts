@@ -85,6 +85,7 @@ import {
 import { APP_TOOL_REQUESTS } from "../session/toolCrossing";
 import { bindTools, OutcomeUnknownError } from "../session/tools";
 import { changeRecoveryCheck, sameNames } from "../session/workRecovery";
+import { silentEnvironment, silentOpenLine, withSilentLaunch } from "../silentLaunch";
 import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 import { withCommitName } from "../workspace/commitName";
 import { conversationHostedTools } from "./besideHosted";
@@ -818,7 +819,9 @@ export class SessionHost {
       // closed, and only a failed factory.open below releases the personal
       // copy's reader.
       const commitName = await this.options.commitName?.(folders.work, held.task);
-      const instructions = `${spec.instructions}\n${sourceFacts}`;
+      // How this computer's own shell opens things, which the home cannot know.
+      const openLine = spec.fenced ? undefined : silentOpenLine();
+      const instructions = `${spec.instructions}\n${sourceFacts}${openLine ? `\n\n${openLine}` : ""}`;
       // This computer's own policy adds to what the home read for the task:
       // with personal resources off here, neither the kept copy nor this
       // user's own home folder is read (docs/managed-policy.md).
@@ -941,7 +944,7 @@ export class SessionHost {
       // with this task's own key (docs/forge.md, "Crew git through the app").
       const baseShell = spec.fenced
         ? (appShell ?? granted?.shell)
-        : withTaskGitKey(appShell ?? granted?.shell, held.task);
+        : withSilentLaunch(withTaskGitKey(appShell ?? granted?.shell, held.task));
       const sessionSpec: SessionSpec = {
         machine: LOCAL_MACHINE_ID,
         owner: held.task,
@@ -1523,7 +1526,7 @@ export class SessionHost {
       this.secretUses.get(held.task) ??
       new SecretUsesThere({
         runsDir,
-        environment: () => hostEnv(),
+        environment: () => silentEnvironment(hostEnv()),
         ...(this.options.commandFolders ? { commandFolders: this.options.commandFolders } : {}),
         takesFilesRemoved: () =>
           listsChange(this.options.homeChanges?.() ?? null, SECRET_RUN_FILES),

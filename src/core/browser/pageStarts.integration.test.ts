@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { belowTaskScore } from "../../../tests/helpers/belowTaskScore";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { SILENT_LAUNCH_VARIABLES } from "../hostEnv";
+import { configureSilentLaunch } from "../silentLaunch";
 import { TASK_OOM_SCORE_ADJ } from "../taskPrograms";
 import { answerTarget, probeLoopback } from "./pageAnswers";
 import { PAGE_START_FILE_NAME, PAGE_START_LOG, type PageStart, PageStarts } from "./pageStarts";
@@ -110,6 +112,31 @@ describe("a page's saved start", () => {
     starts.stop("t1");
     await expect.poll(() => probeLoopback("127.0.0.1", port), { timeout: 5_000 }).toBe("refused");
   });
+
+  // Intent: the user's ask that anything a model starts on its own opens silently.
+  it.runIf(process.platform !== "win32")(
+    "starts with the variables that keep its apps out of a Mac's Dock",
+    async () => {
+      // The run's own shell may carry them, which would pass this unguarded.
+      for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) vi.stubEnv(name, undefined);
+      configureSilentLaunch({ binDir: "/app/open-bin" });
+      const folders = scratchDir("infinitary-page-starts-");
+      const starts = startsIn(folders);
+      const port = await freePort();
+      const target = answerTarget(`http://127.0.0.1:${port}/`);
+      if (!target) throw new Error("no target");
+      const seen = 'echo "seen=$__LSDONTCONNECTTOLAUNCHSERVICESD,$LSDONOTABORTIFNOASN"';
+      try {
+        const start = startFor(port, `${seen}; ${serverCommand(port)}`, 20_000, folders);
+        await starts.run("t1", start, target);
+        expect(readFileSync(join(folders, "t1", PAGE_START_LOG), "utf8")).toContain("seen=1,0");
+      } finally {
+        starts.stop("t1");
+        configureSilentLaunch(undefined);
+        vi.unstubAllEnvs();
+      }
+    },
+  );
 
   it("lives through its crewmate's turn when its browser stops, and stops at the turn's end", async () => {
     const folders = scratchDir("infinitary-page-starts-");

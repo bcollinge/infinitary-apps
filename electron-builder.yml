@@ -133,6 +133,10 @@ extraResources:
   # universal merge takes it as it is.
   - from: vendor/git-bin
     to: git-bin
+  # The `open` a Mac crewmate's shell finds first, a shell script that keeps
+  # the real one from adding Dock icons (docs/silent-launches.md).
+  - from: resources/open-bin
+    to: open-bin
   # The computer app's built-in Tailscale helper (INF-9620 part 1): Go program
   # on tsnet built by scripts/build-tailscale.ts, shipped outside app.asar
   # beside bundled git and signed with the app.

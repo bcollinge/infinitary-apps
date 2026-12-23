@@ -6,6 +6,7 @@ import type { CoreEventSink } from "../events";
 import type { HostCapabilities } from "../host";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
+import { silentEnvironment } from "../silentLaunch";
 import { TaskService } from "../tasks/taskService";
 import { readLinuxInstallation } from "../update/linuxInstall";
 import type { LinuxPackage } from "../update/releaseBuilds";
@@ -154,7 +155,8 @@ export function startSecrets(options: {
               dir: join(userData, "secrets"),
               custody: host.custody,
               ...(host.authentication ? { authentication: host.authentication } : {}),
-              environment: hostEnv,
+              // A protected run is a crew session's program too.
+              environment: () => silentEnvironment(hostEnv()),
               workingCopy: (task) => workingCopyOf(tasks.get(task), options.worktreesDir),
               ...(options.approves ? { approves: options.approves } : {}),
               placedCopy: (task, computer) =>

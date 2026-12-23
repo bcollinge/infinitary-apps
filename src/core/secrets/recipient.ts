@@ -63,6 +63,9 @@ export const RECIPIENT_VARIABLES = [
   "TMPDIR",
   "TERM",
   "INFINITARY_GIT_DIR",
+  // A protected run's apps stay out of the Dock as its crewmate's do.
+  "__LSDONTCONNECTTOLAUNCHSERVICESD",
+  "LSDONOTABORTIFNOASN",
 ] as const;
 
 /**

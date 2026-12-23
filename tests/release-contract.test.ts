@@ -478,6 +478,7 @@ describe("electron-builder configuration", () => {
     );
     expect(entries).toContainEqual({ from: "vendor/git", to: "git" });
     expect(entries).toContainEqual({ from: "vendor/git-bin", to: "git-bin" });
+    expect(entries).toContainEqual({ from: "resources/open-bin", to: "open-bin" });
     if (process.platform === "darwin") {
       // `pnpm install` built the launcher there, an executable for both chips
       // (scripts/build-git-launcher.ts).

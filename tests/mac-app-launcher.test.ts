@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cloneOrCopy } from "../scripts/clone-or-copy.ts";
+import { SILENT_LAUNCH_VARIABLES } from "../src/core/hostEnv";
 import { appExecutable } from "../src/main/appExecutable";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -142,6 +143,9 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
     });
 
   beforeAll(() => {
+    // lsappinfo returns nothing under the variables a crewmate's shell carries
+    // (docs/silent-launches.md).
+    for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) vi.stubEnv(name, undefined);
     const dir = realpathSync(scratchDir("infinitary-app-launcher-"));
     home = join(dir, "home");
     mkdirSync(home);
@@ -156,6 +160,8 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
       execFileSync("/usr/bin/plutil", ["-replace", key, "-string", value, file]);
     const info = join(app, "Contents", "Info.plist");
     plist("CFBundleIdentifier", BUNDLE_ID, info);
+    // No Dock icon on the computer of whoever runs this.
+    execFileSync("/usr/bin/plutil", ["-replace", "LSUIElement", "-bool", "YES", info]);
     plist("CFBundleName", NAME, info);
     plist("CFBundleExecutable", NAME, info);
     renameSync(join(app, "Contents", "MacOS", "Electron"), join(app, "Contents", "MacOS", NAME));
@@ -195,6 +201,7 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
   }, MAKE_BUDGET_MS);
 
   afterAll(async () => {
+    vi.unstubAllEnvs();
     if (!app) return;
     for (const child of started) {
       if (child.exitCode !== null || child.signalCode !== null) continue;
@@ -310,6 +317,8 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
         // What a click on the app in the Dock, Finder or Spotlight asks of
         // macOS, the stand-in's home pinned as it is for the other starts.
         execFileSync("/usr/bin/open", [
+          // In the background, so it takes no focus from whoever runs this.
+          "-g",
           "-a",
           app,
           "--env",

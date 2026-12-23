@@ -27,7 +27,8 @@ import { browserNames } from "./findChrome";
  * that runs the task, started once for every task browser there, with a
  * profile folder of the app's own and no first window, driven over its
  * private pipe. Each browser is a separate empty context of that Chrome,
- * with its own minimized window and the browser's connection guard as its
+ * with its own minimized window (none where a crew session started the app,
+ * docs/silent-launches.md) and the browser's connection guard as its
  * proxy, and goes with everything it holds when it closes; Chrome stops
  * once no browser is open. The kept profile's Chrome is the exception: it
  * runs until the app quits or Remove all empties it.
@@ -465,6 +466,17 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   /** A context as Chrome names it: the kept profile's is its default, which goes unnamed. */
   const contextOf = (context: Context): { browserContextId?: string } =>
     options.kept ? {} : { browserContextId: context.id };
+  // A crew session started this app, so its Chrome runs headless: a Mac puts a
+  // minimized window in the Dock even from an app that skipped its check-in
+  // (`SILENT_LAUNCH_VARIABLES`), and keeps part of a window moved off the
+  // screen in sight (docs/silent-launches.md).
+  const headless = (): boolean =>
+    options.platform === "darwin" && Boolean(options.env().__LSDONTCONNECTTOLAUNCHSERVICESD);
+  // No click reaches a headless Chrome, so what it reports must not open the
+  // person's own browser.
+  const ownBrowser = () => (headless() ? undefined : options.ownBrowser);
+  /** How a task browser's window opens. */
+  const openedAs = () => (headless() ? {} : { windowState: "minimized" });
   let running: Promise<Running> | undefined;
   let current: Running | undefined;
   let opening = 0;
@@ -537,7 +549,10 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     try {
       child = spawn(
         executable,
-        chromeArguments(options.profileDir, options.platform, proxy, browser),
+        [
+          ...chromeArguments(options.profileDir, options.platform, proxy, browser),
+          ...(headless() ? ["--headless=new"] : []),
+        ],
         {
           // Chrome starts in its own folder, so nothing it starts that outlives
           // it keeps the app's folder as its own.
@@ -621,7 +636,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     };
     pipe.on((method, params, sessionId) => event(state, method, params, sessionId));
     pipe.onClose(() => ended(state, `${name} closed`));
-    if (options.ownBrowser) {
+    if (ownBrowser()) {
       state.dockWatch = setInterval(() => void watchDock(state), DOCK_WATCH_MS);
       state.dockWatch.unref();
     }
@@ -833,7 +848,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       // i18n-exempt: a line in the app's log, which no window shows
       `[task-browser] ${name} received ${url ? "a link" : "a reopen"} meant for the person's own ${name}, handed to it`,
     );
-    options.ownBrowser?.(url);
+    ownBrowser()?.(url);
   };
 
   /**
@@ -851,7 +866,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       url?: string;
     },
   ): boolean => {
-    if (!options.ownBrowser || info.type !== "page" || info.openerId || info.openerFrameId) {
+    if (!ownBrowser() || info.type !== "page" || info.openerId || info.openerFrameId) {
       return false;
     }
     const from = fromOutside(info.url);
@@ -923,6 +938,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
 
   /** Chrome's window goes to the Dock, and stays there until the host brings it out. */
   const dock = async (state: Running, windowId: number): Promise<void> => {
+    if (headless()) return;
     try {
       await state.pipe.send("Browser.setWindowBounds", {
         windowId,
@@ -1001,7 +1017,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         clipboard: options.clipboard,
         grants: context.grants,
         pictureFromStream: options.platform === "linux",
-        showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
+        showWindow: windowShower(state, info.targetId, sessionId),
         claims,
         close: () => release(state, context),
       }).catch(() => undefined);
@@ -1038,7 +1054,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       clipboard: options.clipboard,
       grants: context.grants,
       pictureFromStream: options.platform === "linux",
-      showWindow: (shown) => showWindow(state, info.targetId, sessionId, shown),
+      showWindow: windowShower(state, info.targetId, sessionId),
       claims,
       close: () => {
         void state.pipe
@@ -1114,6 +1130,13 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       // A tab in a window already minimized has nothing more to do.
     }
   };
+
+  /**
+   * A page's way to bring its window out; none when headless, so a passkey is
+   * answered as unavailable instead of waiting on a window that never appears.
+   */
+  const windowShower = (state: Running, targetId: string, sessionId: string) =>
+    headless() ? undefined : (shown: boolean) => showWindow(state, targetId, sessionId, shown);
 
   /**
    * Chrome's window for a page comes out of the Dock and to the front, for
@@ -1283,7 +1306,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           url: "about:blank",
           newWindow: true,
           background: true,
-          windowState: "minimized",
+          ...openedAs(),
         });
         const page = await ready;
         await minimize(running, targetId);
@@ -1338,7 +1361,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         browserContextId,
         newWindow: true,
         background: true,
-        windowState: "minimized",
+        ...openedAs(),
       });
       const page = await ready;
       await minimize(running, targetId);
@@ -1508,7 +1531,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
         url: address,
         newWindow: true,
         background: true,
-        windowState: "minimized",
+        ...openedAs(),
       }));
       const sessionId = await Promise.race([
         lent,

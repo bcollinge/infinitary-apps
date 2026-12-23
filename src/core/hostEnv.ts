@@ -379,12 +379,27 @@ export function gitOperationKey(
 }
 
 /**
+ * What keeps a program a crew session starts out of a Mac's Dock: two
+ * undocumented macOS variables that make an app skip its check-in with
+ * LaunchServices, inherited by everything it starts (`silentLaunch.ts`).
+ * The second must be exactly "0": with "1" an app that skips the check-in
+ * aborts. Under them `lsappinfo` lists nothing and AppleScript's
+ * "is running" answers false.
+ */
+export const SILENT_LAUNCH_VARIABLES = {
+  __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
+  LSDONOTABORTIFNOASN: "0",
+} as const;
+
+/**
  * `hostEnv` for a program the person uses themselves, such as a terminal a
  * step opens: their own git, without the app's route, which would refuse
- * them for want of a task's key.
+ * them for want of a task's key, and apps that show in their Dock as usual.
  */
 export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env = hostEnv(extra);
+  // Held only by an app a crew session started: the person's programs show as usual.
+  for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) delete env[name];
   if (!gitRoute) return env;
   const own = inheritedParameters();
   if (own.length > 0) env.GIT_CONFIG_PARAMETERS = own.join(" ");
