@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { APPIMAGE_LIBRARIES } from "../../src/core/devices/farSystems";
 import { shellWord } from "../../src/core/devices/joinCommand";
 import type { SshProgram } from "../../src/core/devices/ssh";
+import { SILENT_LAUNCH_VARIABLES } from "../../src/core/hostEnv";
 import { claimedPort } from "./claimedPort";
 import { scratchDir, socketScratchDir } from "./scratchDirs";
 
@@ -236,6 +237,11 @@ export async function startSshServer(
     ...(process.platform === "linux" && process.env.CHROME_DEVEL_SANDBOX
       ? [`CHROME_DEVEL_SANDBOX=${process.env.CHROME_DEVEL_SANDBOX}`]
       : []),
+    // sshd starts each session with a fresh environment, so an app a journey
+    // starts there would add a Dock icon where the run's own apps add none.
+    ...Object.keys(SILENT_LAUNCH_VARIABLES).flatMap((name) =>
+      process.env[name] === undefined ? [] : [`${name}=${process.env[name]}`],
+    ),
     ...Object.entries(options.env ?? {}).map(([name, value]) => `"${name}=${value}"`),
   ];
   const config = join(dir, "sshd_config");

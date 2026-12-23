@@ -72,6 +72,7 @@ export const PROBES = [
       "src/core/helper/fromHome.test.ts",
       "src/core/helper/workingCopies.test.ts",
       "src/main/shell.signIn.test.ts",
+      "tests/helpers/sshServer.test.ts",
     ],
     paths: [
       "src/core/devices/",

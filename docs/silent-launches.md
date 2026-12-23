@@ -18,7 +18,7 @@ A crew-started Infinitary runs its task browser's Chrome headless, since a Mac p
 In that copy sites see `HeadlessChrome`, a page asking for a passkey is told none is available, and nothing is handed to the person's own browser.
 For a sign-in or passkey, open the copy with `open --show`.
 
-Not covered: the task browser's own Dock icon and the windows it minimizes in an Infinitary the person started; `env -i`, `launchd` jobs, `sudo` and `ssh`; `/usr/bin/open` by full path and AppleScript opens; windows an app draws or minimizes; a macOS that stops honoring the variables.
+Not covered: the task browser's own Dock icon and the windows it minimizes in an Infinitary the person started; `env -i`, `launchd` jobs, `sudo` and `ssh`, though the tests' own SSH server (`tests/helpers/sshServer.ts`) passes the variables on; `/usr/bin/open` by full path and AppleScript opens; windows an app draws or minimizes; a macOS that stops honoring the variables.
 
 A check of the Dock counts window tiles as well as app icons: the Dock's log says `Inserting tile` for both.
 It also watches which app is in front and which windows are on screen for as long as the launch lasts.
