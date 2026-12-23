@@ -25,7 +25,7 @@ A program started in a login session inherits two crash ports that lead to the f
 So each crew start named above, and the task browser's Chrome, goes through a small launcher (`scripts/quiet-crash.c`, `src/core/quietCrash.ts`) that clears both ports and then becomes the program, in the same process.
 Everything the program starts inherits the cleared ports, through `env -i` and a sandbox too, and keeps them after its session or Infinitary ends, since no process of ours has to stay behind.
 Both ports must go: a program with a crash handler of its own, as Chrome has, passes the crash on through the second.
-Each start tries the launcher once; if it does not run, crew programs start without it and the log says so.
+Infinitary tries the launcher once as it opens; if the launcher does not run, crew programs start without it and the log says so.
 
 The Mac still saves each report, in `/Library/Logs/DiagnosticReports`, which an administrator account can read, rather than in the person's own `~/Library/Logs/DiagnosticReports`.
 The person's own apps, and what `open --show` opens, still show their messages, and no Mac setting changes.
