@@ -1132,17 +1132,17 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   };
 
   /**
-   * Chrome's window for a page comes out of the Dock and to the front, for
-   * the captain to answer a passkey's prompt Chrome draws there
-   * (docs/task-browser.md, "A passkey in Chrome"), or goes back to the Dock.
-   */
-  /**
    * A page's way to bring its window out; none when headless, so a passkey is
    * answered as unavailable instead of waiting on a window that never appears.
    */
   const windowShower = (state: Running, targetId: string, sessionId: string) =>
     headless() ? undefined : (shown: boolean) => showWindow(state, targetId, sessionId, shown);
 
+  /**
+   * Chrome's window for a page comes out of the Dock and to the front, for
+   * the captain to answer a passkey's prompt Chrome draws there
+   * (docs/task-browser.md, "A passkey in Chrome"), or goes back to the Dock.
+   */
   const showWindow = async (
     state: Running,
     targetId: string,

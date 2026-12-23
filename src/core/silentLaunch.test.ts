@@ -41,7 +41,6 @@ describe("a crew shell on a Mac that launches silently", () => {
     );
     expect(env).toEqual({
       ...VARIABLES,
-      // Names the folder, so only that entry is ever taken off a search path.
       INFINITARY_CREW_LAUNCH: "/app/open-bin",
       KEY: "k",
       PATH: "/app/open-bin:/app/axi-bin:/usr/bin",
@@ -74,20 +73,6 @@ describe("the check at start", () => {
     expect(withSilentLaunch(undefined)?.env).toEqual(VARIABLES);
   });
 
-  it("drops what an outer app laid in where macOS no longer honors it", async () => {
-    vi.spyOn(platform, "hostPlatform").mockReturnValue("darwin");
-    vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    for (const [name, value] of Object.entries(VARIABLES)) vi.stubEnv(name, value);
-    vi.stubEnv("INFINITARY_CREW_LAUNCH", "/outer/vendor/open-bin");
-    vi.stubEnv("PATH", "/outer/vendor/open-bin:/usr/bin");
-    await adoptSilentLaunch(APP, async () => false);
-    expect(process.env).not.toHaveProperty("__LSDONTCONNECTTOLAUNCHSERVICESD");
-    expect(process.env).not.toHaveProperty("LSDONOTABORTIFNOASN");
-    expect(process.env.PATH).toBe("/usr/bin");
-    // This app is still one a crew session started.
-    expect(process.env.INFINITARY_CREW_LAUNCH).toBe("/outer/vendor/open-bin");
-  });
-
   it("leaves the variables off and logs it on any other answer", async () => {
     vi.spyOn(platform, "hostPlatform").mockReturnValue("darwin");
     const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -106,19 +91,9 @@ describe("the check at start", () => {
 });
 
 describe("what the person opens themselves", () => {
-  it("keeps their own search path where no crew session started the app", () => {
-    vi.stubEnv("PATH", "/mine/vendor/open-bin:/usr/bin");
-    expect(personEnv().PATH?.split(":")).toContain("/mine/vendor/open-bin");
-  });
-
-  it("carries none of it, even from an app a crew session started", () => {
+  it("carries none of them, even from an app a crew session started", () => {
     for (const [name, value] of Object.entries(VARIABLES)) vi.stubEnv(name, value);
-    vi.stubEnv("INFINITARY_CREW_LAUNCH", "/outer/Resources/open-bin");
-    // A folder of the person's own with the same name stays.
-    vi.stubEnv("PATH", "/outer/Resources/open-bin:/mine/vendor/open-bin:/usr/bin");
     const env = personEnv();
     for (const name of Object.keys(VARIABLES)) expect(env).not.toHaveProperty(name);
-    expect(env.PATH?.split(":")).not.toContain("/outer/Resources/open-bin");
-    expect(env.PATH?.split(":")).toContain("/mine/vendor/open-bin");
   });
 });

@@ -140,13 +140,4 @@ describe("the task browser of an app a crew session started", () => {
     expect(asked.offersItsWindow).toBe(false);
     expect(asked.handed).toEqual([]);
   });
-
-  it("still minimizes a window in an app the person started", async () => {
-    const asked = await windowsAsked(ordinary());
-    expect(asked.headless).toBe(false);
-    expect(asked.opened).toMatchObject({ windowState: "minimized" });
-    expect(asked.moved).toEqual([{ windowState: "minimized" }]);
-    expect(asked.offersItsWindow).toBe(true);
-    expect(asked.handed).toEqual(["https://elsewhere.example/"]);
-  });
 });

@@ -1,8 +1,9 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { clearSilentLaunch, hostEnv, SILENT_LAUNCH_VARIABLES, withTaskShell } from "./hostEnv";
+import { hostEnv, SILENT_LAUNCH_VARIABLES, withTaskShell } from "./hostEnv";
 import { hostPlatform } from "./platform";
+import type { BundledGitApp } from "./workspace/bundledGit";
 
 /**
  * Apps a crew session starts on a Mac stay out of the person's Dock and take
@@ -52,14 +53,8 @@ export function silentOpenLine(): string | undefined {
   return "Apps and browsers you start on this computer stay out of the Dock and take no focus, `open` included; open what the captain asked to see with `open --show`.";
 }
 
-export type SilentLaunchApp = {
-  readonly packaged: boolean;
-  readonly appDir: string;
-  readonly resourcesDir: string;
-};
-
 /** The directory whose one file is the crew's `open` (`scripts/build-open-launcher.ts`). */
-export function openLauncherDir(app: SilentLaunchApp): string {
+export function openLauncherDir(app: BundledGitApp): string {
   return app.packaged ? join(app.resourcesDir, "open-bin") : join(app.appDir, "vendor", "open-bin");
 }
 
@@ -89,21 +84,15 @@ export function macOSHonorsSilentLaunch(env: NodeJS.ProcessEnv): Promise<boolean
 /**
  * Checks this computer once, at each start of a composition that runs crew
  * sessions, and turns silent launches on where macOS honors them. A no-op
- * off a Mac. Never rejects. Where macOS does not honor the variables, what an
- * outer app's crew session laid into this process is taken out again, so no
- * child carries it; the crew-launch mark stays, since this app is still
- * unattended.
+ * off a Mac. Never rejects.
  */
 export async function adoptSilentLaunch(
-  app: SilentLaunchApp,
+  app: BundledGitApp,
   honors: (env: NodeJS.ProcessEnv) => Promise<boolean> = macOSHonorsSilentLaunch,
 ): Promise<void> {
   configureSilentLaunch(undefined);
   if (hostPlatform() !== "darwin") return;
   if (!(await honors(hostEnv({ ...SILENT_LAUNCH_VARIABLES })).catch(() => false))) {
-    const mark = process.env.INFINITARY_CREW_LAUNCH;
-    clearSilentLaunch(process.env);
-    if (mark !== undefined) process.env.INFINITARY_CREW_LAUNCH = mark;
     console.warn(
       "[host-env] silent launches: off, macOS did not honor them; apps crew sessions start show in the Dock",
     );

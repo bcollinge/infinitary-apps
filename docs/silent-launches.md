@@ -6,8 +6,8 @@ The person's own launches behave as ever.
 `SILENT_LAUNCH_VARIABLES` (`src/core/hostEnv.ts`) holds two macOS variables that make an app skip its check-in with macOS's launch service, so it has no Dock icon, and everything it starts inherits them.
 The two are undocumented, so each start asks macOS once whether it honors them (`src/core/silentLaunch.ts`); if not, they stay off and the log says so.
 It also holds `INFINITARY_CREW_LAUNCH`, the app's own mark that a crew session started a program, which changes nothing in macOS and names the folder of the session's `open`.
-Crew shells, hooks, dependency installs and protected secret runs carry all of them; `personEnv` takes them out of everything started for the person.
-The first mate's shell and a fenced session get none.
+Crew shells, hooks, dependency installs, protected secret runs and a task page's saved start (`src/core/browser/pageStarts.ts`) carry all of them; `personEnv` takes them out of everything started for the person.
+A fenced session gets none.
 
 `open` hands the launch to macOS, so the app inherits nothing from the shell.
 A launcher of the same name (`scripts/open-launcher.m`) comes first on a crew shell's search path, opens the app as a UI element without the macOS variables.
