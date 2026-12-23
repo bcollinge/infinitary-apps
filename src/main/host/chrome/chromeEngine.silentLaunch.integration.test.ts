@@ -132,8 +132,7 @@ function ordinary(): NodeJS.ProcessEnv {
 
 describe("the task browser of an app a crew session started", () => {
   it("runs Chrome headless, with no window to move and none for the person's browser", async () => {
-    // As the app `open` started holds them: the mark, without macOS's two.
-    const asked = await windowsAsked({ ...ordinary(), INFINITARY_CREW_LAUNCH: "1" });
+    const asked = await windowsAsked({ ...ordinary(), ...SILENT_LAUNCH_VARIABLES });
     expect(asked.headless).toBe(true);
     expect(asked.opened).not.toHaveProperty("windowState");
     expect(asked.moved).toEqual([]);

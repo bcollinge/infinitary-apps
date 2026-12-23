@@ -31,9 +31,9 @@ const APP_SOURCE = `#import <Cocoa/Cocoa.h>
 int main(void) {
   @autoreleasepool {
     NSDictionary *env = NSProcessInfo.processInfo.environment;
-    NSString *line = [NSString stringWithFormat:@"silent=%@,%@ crew=%@\\n",
+    NSString *line = [NSString stringWithFormat:@"silent=%@,%@\\n",
         env[@"__LSDONTCONNECTTOLAUNCHSERVICESD"] ?: @"-",
-        env[@"LSDONOTABORTIFNOASN"] ?: @"-", env[@"INFINITARY_CREW_LAUNCH"] ?: @"-"];
+        env[@"LSDONOTABORTIFNOASN"] ?: @"-"];
     [NSApplication sharedApplication];
     [line writeToFile:[NSBundle.mainBundle.bundlePath stringByAppendingString:@".log"]
            atomically:YES encoding:NSUTF8StringEncoding error:NULL];
@@ -105,12 +105,12 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
 
   it("hands --show to the real open without the variables", async () => {
     await opened(crew, "--show", "-n", "-W", app);
-    expect(written()).toBe("silent=-,- crew=-\n");
+    expect(written()).toBe("silent=-,-\n");
   });
 
   it("is the real open where no crew session started the caller", async () => {
     await opened(person, "-n", "-W", app);
-    expect(written()).toBe("silent=-,- crew=-\n");
+    expect(written()).toBe("silent=-,-\n");
   });
 
   it("finds macOS honoring the variables", async () => {

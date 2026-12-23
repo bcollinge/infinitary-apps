@@ -471,7 +471,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   // (`SILENT_LAUNCH_VARIABLES`), and keeps part of a window moved off the
   // screen in sight (docs/silent-launches.md).
   const headless = (): boolean =>
-    options.platform === "darwin" && Boolean(options.env().INFINITARY_CREW_LAUNCH);
+    options.platform === "darwin" && Boolean(options.env().__LSDONTCONNECTTOLAUNCHSERVICESD);
   // No click reaches a headless Chrome, so what it reports must not open the
   // person's own browser.
   const ownBrowser = () => (headless() ? undefined : options.ownBrowser);

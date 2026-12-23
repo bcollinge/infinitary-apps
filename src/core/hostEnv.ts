@@ -389,9 +389,6 @@ export function gitOperationKey(
 export const SILENT_LAUNCH_VARIABLES = {
   __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
   LSDONOTABORTIFNOASN: "0",
-  // Says a crew session started this program, which is when the crew's `open`
-  // (resources/open-bin/open) holds the real one back.
-  INFINITARY_CREW_LAUNCH: "1",
 } as const;
 
 /**

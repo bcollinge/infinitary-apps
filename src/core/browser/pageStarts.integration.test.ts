@@ -125,12 +125,11 @@ describe("a page's saved start", () => {
       const port = await freePort();
       const target = answerTarget(`http://127.0.0.1:${port}/`);
       if (!target) throw new Error("no target");
-      const seen =
-        'echo "seen=$__LSDONTCONNECTTOLAUNCHSERVICESD,$LSDONOTABORTIFNOASN,$INFINITARY_CREW_LAUNCH"';
+      const seen = 'echo "seen=$__LSDONTCONNECTTOLAUNCHSERVICESD,$LSDONOTABORTIFNOASN"';
       try {
         const start = startFor(port, `${seen}; ${serverCommand(port)}`, 20_000, folders);
         await starts.run("t1", start, target);
-        expect(readFileSync(join(folders, "t1", PAGE_START_LOG), "utf8")).toContain("seen=1,0,1");
+        expect(readFileSync(join(folders, "t1", PAGE_START_LOG), "utf8")).toContain("seen=1,0");
       } finally {
         starts.stop("t1");
         configureSilentLaunch(undefined);

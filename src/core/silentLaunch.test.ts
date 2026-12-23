@@ -18,7 +18,6 @@ const APP = { packaged: true, appDir: "/app", resourcesDir: "/nowhere/Resources"
 const VARIABLES = {
   __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
   LSDONOTABORTIFNOASN: "0",
-  INFINITARY_CREW_LAUNCH: "1",
 };
 
 // The run's own shell may carry them, and a test here may delete them.
