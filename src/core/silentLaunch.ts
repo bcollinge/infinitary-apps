@@ -48,7 +48,7 @@ export function silentOpenLine(): string | undefined {
   return "Apps and browsers you start on this computer stay out of the Dock and take no focus. `open` does nothing here: run the app's own program (Name.app/Contents/MacOS), which stays out too, and keep `open --show` for what the captain asked to see.";
 }
 
-/** The directory whose one file is the crew's `open`. */
+/** The directory that stands first on a crew shell's search path: its `open`, and its `nohup` (./quietCrash.ts). */
 export function openLauncherDir(app: BundledGitApp): string {
   return app.packaged
     ? join(app.resourcesDir, "open-bin")

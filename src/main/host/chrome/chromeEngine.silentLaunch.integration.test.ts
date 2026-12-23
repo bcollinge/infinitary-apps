@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { HostBrowserOpen } from "@core/host";
 import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
+import { configureQuietCrash } from "@core/quietCrash";
 import { afterEach, describe, expect, it } from "vitest";
 import { writeNodeStandIn } from "../../../../tests/helpers/nodeStandIn";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
@@ -150,5 +151,22 @@ describe("a Mac's task browser", () => {
     expect(asked.opened).not.toHaveProperty("windowState");
     expect(asked.moved).toEqual([]);
     expect(asked.offersItsWindow).toBe(false);
+  });
+
+  // Intent: the user's report of some thirty "Chrome quit unexpectedly" messages.
+  it("starts Chrome through the launcher that keeps its crash off the screen", async () => {
+    const launcher = join(scratchDir("chrome-launcher-"), "launcher.sh");
+    const seen = `${launcher}.seen`;
+    writeFileSync(launcher, `#!/bin/sh\nprintf %s "\${1##*/}" > "${seen}"\nexec "$@"\n`, {
+      mode: 0o755,
+    });
+    configureQuietCrash(launcher);
+    try {
+      // Its private pipe reaches Chrome past the launcher: the page opened.
+      expect((await windowsAsked(ordinary())).opened).toMatchObject({ url: "about:blank" });
+    } finally {
+      configureQuietCrash(undefined);
+    }
+    expect(readFileSync(seen, "utf8")).toBe("chrome");
   });
 });

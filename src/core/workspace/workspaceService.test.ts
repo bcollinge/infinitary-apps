@@ -16,6 +16,7 @@ import { emptyService, service } from "../../../tests/helpers/workspaceServices"
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { writeLoginShellStub } from "../loginShellStub";
 import { appPathsFor } from "../paths";
+import { configureQuietCrash } from "../quietCrash";
 import { configureSilentLaunch } from "../silentLaunch";
 import { git } from "./git";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
@@ -101,6 +102,23 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
       vi.unstubAllEnvs();
     }
     expect(readFileSync(seen, "utf8")).toBe("1 0\n");
+  });
+
+  // Intent: the user's report of "quit unexpectedly" messages from crew
+  // sessions: a program an install script starts crashes without one.
+  it("installs through the launcher that keeps a script's crash off a Mac's screen", async () => {
+    const stub = stubPnpm(scratchDir("infinitary-pnpm-"), 0, 0);
+    const launcher = join(scratchDir("infinitary-launcher-"), "launcher.sh");
+    const seen = `${launcher}.seen`;
+    writeFileSync(launcher, `#!/bin/sh\necho "$@" > "${seen}"\nexec "$@"\n`, { mode: 0o755 });
+    const { workspace, cwd } = directoryWithLockfile(stub.bin);
+    configureQuietCrash(launcher);
+    try {
+      expect((await workspace.installDependencies(cwd)).outcome).toBe("offline");
+    } finally {
+      configureQuietCrash(undefined);
+    }
+    expect(readFileSync(seen, "utf8")).toBe(`${stub.bin} install --frozen-lockfile --offline\n`);
   });
 
   function directoryWithLockfile(pnpm: string) {
