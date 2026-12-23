@@ -166,6 +166,10 @@ describe.skipIf(process.platform !== "darwin")("a crewmate's open on a Mac", () 
       await opened("--show", "-n", "-W", shown);
       // No crew mark: only the real open was run.
       expect(lines()).toEqual(["started policy=1 silent=-,- crew=- extra=- args="]);
+      // The app shows nothing either way, so the real open also answers in its own words.
+      await expect(opened("--show", "no-such-file")).rejects.toMatchObject({
+        stderr: `The file ${join(dir, "no-such-file")} does not exist.\n`,
+      });
     } finally {
       execFileSync(LSREGISTER, ["-u", shown]);
       log = `${app}.log`;
