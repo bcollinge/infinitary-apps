@@ -318,6 +318,7 @@
         "tests/**/*.test.tsx",
         "!tests/helpers/customApiCaFixture.ts",
         "!tests/helpers/sshServer.ts",
+        "!tests/helpers/sshServer.test.ts",
         "!src/core/pi/bedrockConnection.integration.test.ts",
         "!src/core/policy/readPolicy.plist.integration.test.ts",
         "!src/core/policy/policySamples.plist.integration.test.ts",
