@@ -1,24 +1,11 @@
 /*
- * The `open` on a crewmate's search path on a Mac (docs/silent-launches.md).
+ * The `open` on a crewmate's search path on a Mac (docs/silent-launches.md):
+ * the same things opened as UI elements, which have no Dock icon, and not
+ * brought forward. The launch option and the call are private to
+ * LaunchServices; /usr/bin/open makes the same call with the other options.
  *
- * The variables that keep a crew session's apps out of the Dock
- * (SILENT_LAUNCH_VARIABLES, src/core/hostEnv.ts) do not reach an app that
- * /usr/bin/open starts: LaunchServices starts it with an icon first. This
- * program takes open's own flags and asks LaunchServices to open the same
- * things as a UI element, which has no Dock icon, without bringing it
- * forward. `--show` runs the real open instead, for what the person asked to
- * see.
- *
- * Both variables are unset here before the first LaunchServices call: with
- * them, this process never checks in and its request times out. The opened
- * app does not get them either, so opening it again normally gives it its
- * Dock icon back.
- *
- * The launch option and the call are private to LaunchServices; /usr/bin/open
- * makes the same call with the other options used here.
- *
- * scripts/build-open-launcher.ts builds it, for both Mac chips in one file,
- * when `pnpm install` runs on a Mac.
+ * The two macOS variables are unset before the first LaunchServices call: with
+ * them, this process never checks in and its request times out.
  */
 #import <Cocoa/Cocoa.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
