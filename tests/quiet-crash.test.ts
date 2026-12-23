@@ -1,8 +1,10 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { buildQuietCrashLauncher } from "../scripts/build-load-supervisor";
+import { adoptQuietCrash, configureQuietCrash } from "../src/core/quietCrash";
+import { asTaskProgram } from "../src/core/taskPrograms";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -125,5 +127,42 @@ describe.skipIf(process.platform !== "darwin")("a crew program's launcher on a M
       status: 127,
       stderr: "infinitary-no-such-program: No such file or directory\n",
     });
+  });
+});
+
+// Intent: the user's ruling that this needs care, since a mistake in what every
+// crew session inherits would reach every project: with no launcher that
+// works, crew commands still start.
+describe.skipIf(process.platform !== "darwin")("the app's own try of the launcher at start", () => {
+  const crewShell = () =>
+    asTaskProgram("/bin/sh", ["-c", "pnpm test"], "darwin", { owner: "t1", label: "pnpm test" });
+  const direct = { file: "/bin/sh", args: ["-c", "pnpm test"] };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    configureQuietCrash(undefined);
+  });
+
+  it("starts a crew shell through this checkout's launcher, which runs", async () => {
+    await adoptQuietCrash({ packaged: false, appDir: ROOT, resourcesDir: "" });
+    expect(crewShell()).toEqual({ file: LAUNCHER, args: [direct.file, ...direct.args] });
+  });
+
+  it.each([
+    ["is missing", undefined],
+    ["fails", "#!/bin/sh\nexit 1\n"],
+    ["is no program macOS runs", "damaged\n"],
+  ])("starts it as before, and logs it, when the launcher %s", async (_how, launcher) => {
+    const resourcesDir = scratchDir("infinitary-resources-");
+    if (launcher) {
+      mkdirSync(join(resourcesDir, "load-bin"));
+      writeFileSync(join(resourcesDir, "load-bin", "infinitary-quiet-crash"), launcher, {
+        mode: 0o755,
+      });
+    }
+    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    await adoptQuietCrash({ packaged: true, appDir: "", resourcesDir });
+    expect(crewShell()).toEqual(direct);
+    expect(warned).toHaveBeenCalledWith(expect.stringContaining("quiet crashes: off"));
   });
 });

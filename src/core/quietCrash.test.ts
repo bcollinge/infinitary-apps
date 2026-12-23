@@ -32,19 +32,8 @@ describe("a task's program on a Mac whose launcher runs", () => {
   });
 });
 
-describe("a computer without the launcher", () => {
-  it("starts a task's program as before and logs it when the launcher will not run", async () => {
-    vi.spyOn(platform, "hostPlatform").mockReturnValue("darwin");
-    const warned = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    await adoptQuietCrash(APP, async () => false);
-    expect(asTaskProgram("/bin/sh", ["-c", "pnpm test"], "darwin", TASK)).toEqual({
-      file: "/bin/sh",
-      args: ["-c", "pnpm test"],
-    });
-    expect(warned).toHaveBeenCalledWith(expect.stringContaining("quiet crashes: off"));
-  });
-
-  it("never looks for it off a Mac", async () => {
+describe("a computer that is no Mac", () => {
+  it("never looks for the launcher", async () => {
     vi.spyOn(platform, "hostPlatform").mockReturnValue("linux");
     const runs = vi.fn(async () => true);
     await adoptQuietCrash(APP, runs);
