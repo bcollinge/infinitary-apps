@@ -16,6 +16,7 @@ import type {
   InstalledBrowser,
 } from "@core/host";
 import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
+import { processRoots } from "@core/placed/processRoots";
 import { quietCrash } from "@core/quietCrash";
 import { AskGrants, cookieUrl, type PageClipboard } from "../pageProtocol";
 import { CdpPipe } from "./cdpPipe";
@@ -527,6 +528,8 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
       throw new ChromeUnavailable("would-not-start", String(error));
     }
     spawned.child = child;
+    // A site the person let use the microphone here is no crewmate's program (docs/macos-privacy.md).
+    if (child.pid) child.once("exit", processRoots.addOwnBrowser(child.pid));
     let stderr = "";
     child.stderr?.on("data", (chunk: Buffer) => {
       stderr = `${stderr}${chunk.toString("utf8")}`.slice(-2_000);
@@ -815,7 +818,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     const send = (method: string, sent: Record<string, unknown> = {}): Promise<unknown> =>
       state.pipe.send(method, sent, sessionId);
     if (info.type === "service_worker" || info.type === "shared_worker") {
-      worker(state, sessionId, context);
+      worker(state, sessionId, context, info.url);
       return;
     }
     if (!context || context.ended) {
@@ -919,14 +922,19 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
 
   /**
    * A browser's service or shared worker: its requests go to its browser's
-   * first page, to be judged as that page's are. A worker of no task
+   * first page, to be judged by the worker's own script's origin. A worker of no task
    * browser's runs with every request held.
    */
-  const worker = (state: Running, sessionId: string, context: Context | undefined): void => {
+  const worker = (
+    state: Running,
+    sessionId: string,
+    context: Context | undefined,
+    url: string | undefined,
+  ): void => {
     const page = context && !context.ended ? context.first : undefined;
     if (page) {
       state.sessions.set(sessionId, page);
-      page.adopt(sessionId);
+      page.adopt(sessionId, url);
       return;
     }
     void state.pipe

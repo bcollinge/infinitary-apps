@@ -22,11 +22,11 @@ Ele começa vazio e sem login em nada, separado do seu próprio navegador, entã
 Quando o Google Chrome ou o Microsoft Edge está instalado nesse computador, o navegador da tarefa roda nele, separado da mesma forma; caso contrário, usa o do próprio Infinitary.
 O Google recusa o login em um navegador embutido em um app, então entrar no Google no navegador de uma tarefa precisa do Google Chrome nesse computador; sem ele, a linha abaixo do campo de endereço diz isso.
 Em um computador que sua organização gerencia, o administrador pode exigir o Chrome ou o Edge: então cada navegador começa com um perfil novo sob a política de navegador da organização e, se nenhum puder ser usado, o navegador não abre, e o tripulante e a aba Navegador dizem por quê.
-No Mac ele roda sem janela nenhuma, então não acrescenta nada ao seu Dock. No Windows e no Linux a janela dele continua minimizada, e as imagens que o tripulante tira da página nunca a trazem para a sua tela.
+No Mac ele roda sem nenhuma janela, então não acrescenta nada ao seu Dock. No Windows e no Linux, a janela dele continua minimizada, e as imagens que o tripulante tira da página nunca a trazem para a sua tela.
 Ali ela pode aparecer por um instante quando um site abre uma segunda página, e no Linux também quando o navegador abre.
-Nada que uma página peça se abre no seu próprio navegador ou em outro app.
-Um login que tenta abrir um app do seu computador, como um autenticador, também é recusado.
-Enquanto você tem o controle, a linha abaixo da barra de endereço avisa: faça login de outro jeito, como com um código.
+Nada que uma página peça se abre sozinho no seu próprio navegador ou em outro app.
+Um login que tenta chegar a um app do seu computador, como um autenticador, é recusado enquanto o tripulante conduz.
+Enquanto você tem o controle, a linha acima da página pergunta a você antes, ou diz que a página tentou abrir outro app.
 
 O navegador de um tripulante pode abrir:
 
@@ -35,7 +35,7 @@ O navegador de um tripulante pode abrir:
 - um site da rede do seu escritório, da sua casa ou da sua VPN, depois que você o incluir em [Sites privados](#private-sites).
 
 Enquanto o tripulante conduz, o navegador recusa uma página que peça sua câmera, seu microfone, sua área de transferência ou notificações.
-Um site que pede uma chave de acesso fica sabendo que não há nenhuma, então oferece outro caminho, como uma senha ou um código. No Mac, isso também vale enquanto você está no controle.
+Um site que pede uma chave de acesso fica sabendo que não há nenhuma, então oferece outro caminho, como uma senha ou um código. No Mac, o mesmo vale enquanto você tem o controle.
 Quando uma página precisa de um login, um código ou um pagamento, o tripulante pede a você ([veja abaixo](#when-a-page-needs-you)).
 
 O navegador para quando o tripulante o fecha, quando você aperta **Parar o navegador**, quando a tarefa dele é encerrada, depois de 30 minutos sem uso enquanto ninguém acompanha, ou quando o Infinitary é fechado.
@@ -89,11 +89,17 @@ Enquanto você tem o controle:
 - você pode digitar ou colar um endereço da web no campo de endereço, aonde um clique ou ⌥⌘L (Ctrl+Alt+L no Linux e no Windows) leva você, e apertar Enter para abri-lo; nada registra o que você digita ali, então um link de login do seu e-mail nunca precisa passar por um cartão;
 - um site que não responde por https, ou um link que leva a http simples, oferece **Abrir por http** na linha abaixo do campo de endereço; seu clique abre esse site por http até você devolver o controle, o campo diz **Não seguro** enquanto você estiver lá, e o tripulante continua abrindo sites só por https;
 - uma página que pede sua câmera, seu microfone, sua área de transferência ou notificações pergunta a você em uma linha acima da página, com **Permitir uma vez** e **Agora não**, e Devolver o controle retira o que você permitiu;
+- um login que tenta chegar a um app desse computador, como um autenticador, pergunta a você na mesma linha, com **Permitir uma vez** e **Agora não**: se o app escuta numa porta, comece o login de novo depois de permitir, e se é o link próprio de um autenticador, como o do Okta Verify ou do Microsoft Authenticator, Permitir uma vez abre o app nesse computador, onde ele pode pedir que você confirme; um link que executa um comando, pesquisa o computador ou abre um compartilhamento de rede, e qualquer link de app num computador que executa trabalho para outro, só recebe uma linha dizendo que a página tentou abrir outro app; Devolver o controle retira a porta que você permitiu;
 - uma página que pede um arquivo abre para você o seletor de arquivos do próprio Infinitary.
+  Para uma página no computador do seu imediato, escolha o arquivo no computador que você está usando.
 
 Depois que você devolve o controle, o tripulante olha a página de novo.
 Ele não lê o que você digitou nos campos da página: eles aparecem como preenchidos, com as palavras ocultas.
-Ele só tira uma imagem da página com um motivo que ele informa, que vai para a Atividade da tarefa, e nunca de uma página que contenha o que você digitou.
+Ele só tira uma imagem da página com um motivo que ele informa, que vai para a Atividade da tarefa, e nunca de uma página que contenha o que você digitou ou que mostre uma chave, como uma nova chave de API ou códigos de recuperação.
+
+Se a página mostrar uma chave ou um código novo, marque **Ocultar esta página do tripulante** na linha abaixo do endereço antes de apertar **Devolver o controle**.
+Assim o tripulante não lê nada dessa página até recarregá-la, mesmo que abra outra página e volte.
+A caixa começa desmarcada cada vez que você assume o controle.
 
 ## Apontar para um lugar da página {#point-at-a-place-on-the-page}
 
@@ -192,6 +198,8 @@ O botão dele diz qual é a sua parte, como “Abrir o navegador e pagar”, ao 
 ## Arquivos e downloads {#files-and-downloads}
 
 Um arquivo que uma página baixa, incluindo um que você baixa enquanto tem o controle, é salvo com as evidências da tarefa, e a Atividade da tarefa registra cada um.
+Se um arquivo assim contiver uma chave, como uma que você acabou de criar enquanto tinha o controle, o tripulante recebe uma cópia com a chave oculta e coloca o arquivo inteiro em um cartão para você salvar.
+Isso vale para arquivos de texto, como uma tabela de chaves ou um arquivo de configurações, e para arquivos que só contêm chaves; o Infinitary não olha dentro de um PDF, de um arquivo compactado ou de uma imagem.
 Quando uma página pede um arquivo, o tripulante só pode entregar um arquivo da cópia de trabalho da tarefa.
 Um arquivo que ele não tem é você quem entrega: ele pergunta a você em um cartão que passa o navegador para você.
 
