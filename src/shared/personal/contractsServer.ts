@@ -8,7 +8,7 @@ import type {
   ServerStore,
   SqlAnswer,
   SqlParam,
-} from "./contracts.ts";
+} from "./contracts";
 
 // --- the server -----------------------------------------------------------------
 

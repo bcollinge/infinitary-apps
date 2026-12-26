@@ -1591,7 +1591,7 @@ export type PanelModule = {
   default: PanelComponent;
 };
 
-export type * from "./contractsServer.ts";
+export type * from "./contractsServer";
 
 // --- the manifest -----------------------------------------------------------------
 
