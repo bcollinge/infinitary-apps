@@ -22,8 +22,8 @@ It starts empty and signed out of everything, kept apart from your own browser, 
 When Google Chrome or Microsoft Edge is installed on that computer, the task's browser runs in it, kept apart the same way; otherwise it uses Infinitary's own.
 Google refuses sign-in in a browser built into an app, so a Google sign-in in a task's browser needs Google Chrome on that computer; without it, the line under the address field says so.
 On a computer your organization manages, its administrator can require Chrome or Edge: then each browser starts with a fresh profile under the organization's browser policy, and with neither usable the browser does not open, and the crewmate and the Browser tab say why.
-On a Mac it runs with no window at all, so it adds nothing to your Dock. On Windows and Linux its window stays minimized, and the crewmate's pictures of the page never bring it onto your screen.
-There it can appear for an instant when a site opens a second page, and on Linux also when the browser opens.
+Its window stays minimized, and the crewmate's pictures of the page never bring it onto your screen.
+It can appear for an instant when a site opens a second page, and on Linux also when the browser opens.
 Nothing a page asks for opens in your own browser or in another app by itself.
 A sign-in that tries to reach an app on your computer, such as an authenticator, is refused while the crewmate drives.
 While you have control, the line above the page asks you first, or says the page tried to open another app.
@@ -35,7 +35,7 @@ A crewmate's browser may open:
 - a site on your office, home or VPN network, once you list it under [Private sites](#private-sites).
 
 While the crewmate drives, the browser says no to a page that asks for your camera, microphone, clipboard or notifications.
-A site that asks for a passkey is told there is none, so it offers another way, such as a password or a code. On a Mac the same holds while you have control.
+A site that asks for a passkey is told there is none, so it offers another way, such as a password or a code.
 When a page needs a sign-in, a code or a payment, the crewmate asks you ([below](#when-a-page-needs-you)).
 
 The browser stops when the crewmate closes it, when you press **Stop browser**, when its task closes, after 30 minutes unused while nobody watches, or when Infinitary quits.

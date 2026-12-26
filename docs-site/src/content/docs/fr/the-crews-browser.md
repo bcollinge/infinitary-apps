@@ -22,8 +22,8 @@ Il démarre vide et déconnecté de tout, séparé de votre propre navigateur, s
 Quand Google Chrome ou Microsoft Edge est installé sur cet ordinateur, le navigateur de la tâche s’exécute dedans, séparé de la même façon ; sinon, il utilise celui d’Infinitary.
 Google refuse la connexion dans un navigateur intégré à une app : une connexion à Google dans le navigateur d’une tâche demande donc Google Chrome sur cet ordinateur ; sans lui, la ligne sous le champ d’adresse le dit.
 Sur un ordinateur géré par votre organisation, son administrateur peut imposer Chrome ou Edge : chaque navigateur démarre alors avec un profil neuf, sous la stratégie de navigateur de l’organisation, et si aucun n’est utilisable, le navigateur ne s’ouvre pas, et l’équipier et l’onglet Navigateur disent pourquoi.
-Sur Mac, il fonctionne sans aucune fenêtre, donc il n’ajoute rien à votre Dock. Sous Windows et Linux, sa fenêtre reste réduite, et les images que l’équipier prend de la page ne l’amènent jamais sur votre écran.
-Là, elle peut apparaître un instant quand un site ouvre une deuxième page, et sous Linux aussi quand le navigateur s’ouvre.
+Sa fenêtre reste réduite, et les images que l’équipier prend de la page ne l’amènent jamais sur votre écran.
+Elle peut apparaître un instant quand un site ouvre une deuxième page, et sous Linux aussi quand le navigateur s’ouvre.
 Rien de ce que demande une page ne s’ouvre de lui-même dans votre propre navigateur ni dans une autre app.
 Une connexion qui tente d’atteindre une app de votre ordinateur, comme un authentificateur, est refusée pendant que l’équipier pilote.
 Quand vous avez le contrôle, la ligne au-dessus de la page vous le demande d’abord, ou dit que la page a tenté d’ouvrir une autre app.
@@ -35,7 +35,7 @@ Le navigateur d’un équipier peut ouvrir :
 - un site du réseau de votre bureau, de votre domicile ou de votre VPN, une fois que vous l’avez listé sous [Sites privés](#private-sites).
 
 Pendant que l’équipier pilote, le navigateur refuse une page qui demande votre caméra, votre micro, votre presse-papiers ou vos notifications.
-Un site qui demande une clé d’accès apprend qu’il n’y en a pas, et propose donc un autre moyen, comme un mot de passe ou un code. Sur Mac, c’est pareil pendant que vous avez le contrôle.
+Un site qui demande une clé d’accès apprend qu’il n’y en a pas, et propose donc un autre moyen, comme un mot de passe ou un code.
 Quand une page a besoin d’une connexion, d’un code ou d’un paiement, l’équipier vous le demande ([voir plus bas](#when-a-page-needs-you)).
 
 Le navigateur s’arrête quand l’équipier le ferme, quand vous appuyez sur **Arrêter le navigateur**, quand sa tâche se ferme, après 30 minutes sans usage pendant que personne ne regarde, ou quand Infinitary quitte.

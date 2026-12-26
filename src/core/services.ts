@@ -93,8 +93,6 @@ import { crewApprovals } from "./policy/crewApprovals";
 import { startHomePolicy } from "./policy/homePolicy";
 import { startLocalYes } from "./policy/localYesWiring";
 import { ShellPreferencesService } from "./preferences/shellPreferences";
-import { listPanelFolders } from "./projectFiles/panelFolders";
-import { listRunbookFolders } from "./projectFiles/runbookFolders";
 import { adoptQuietCrash } from "./quietCrash";
 import { type BudgetCopy, budgetCopiesOf, withBudgetRows } from "./quota/budgetRows";
 import { lateHomeCredits, startHomeCredits } from "./quota/homeCredits";
