@@ -58,3 +58,27 @@ export function findChrome(
 ): string | undefined {
   return findInstalledBrowser("chrome", platform, env, home, exists);
 }
+
+/**
+ * The arguments to macOS's `open` that start the person's own copy of the
+ * browser whose executable is `executable`, opening `url` when there is
+ * one (docs/task-browser.md, "The person's own browser on a Mac"). A new
+ * instance (`-n`) is the only way past the app's own Chrome, which macOS
+ * counts as the running one: the person's own profile, when it already
+ * runs, takes the address from it and the new instance exits.
+ */
+export function ownBrowserArguments(executable: string, url: string | undefined): string[] {
+  const bundle = posix.dirname(posix.dirname(posix.dirname(executable)));
+  return ["-n", "-a", bundle, ...(url ? ["--args", url] : [])];
+}
+
+/**
+ * The arguments to macOS's `osascript` that hide one running app, by its
+ * process. AppKit does it for any app with no permission asked of the
+ * person, unlike a script that tells System Events to.
+ */
+export function hideAppArguments(pid: number): string[] {
+  const app = `$.NSRunningApplication.runningApplicationWithProcessIdentifier(${pid})`;
+  // i18n-exempt: a script osascript runs, which no window shows
+  return ["-l", "JavaScript", "-e", `ObjC.import("AppKit"); ${app}.hide`];
+}

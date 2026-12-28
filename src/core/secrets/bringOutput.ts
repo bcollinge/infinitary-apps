@@ -1,5 +1,4 @@
 import { spawn } from "node:child_process";
-import { quietCrashReported, refusedStart } from "../quietCrash";
 
 /**
  * The most a bring reads from its source, all its secrets together: a
@@ -25,13 +24,10 @@ export function readRunOutput(
     const chunks: Buffer[] = [];
     let size = 0;
     let over = false;
-    const program = quietCrashReported(path, args, options.argv0);
-    const child = spawn(program.file, program.args, {
+    const child = spawn(path, args, {
       ...options,
-      argv0: program.argv0,
-      stdio: ["ignore", "pipe", "ignore", ...program.pipes],
+      stdio: ["ignore", "pipe", "ignore"],
     });
-    const refused = refusedStart(child);
     const forget = () => {
       for (const chunk of chunks) chunk.fill(0);
       chunks.length = 0;
@@ -50,12 +46,12 @@ export function readRunOutput(
     // child's own end, so the limit settles without waiting for the close.
     const stop = (outcome: SourceOutput) => {
       child.kill("SIGKILL");
-      child.stdout?.destroy();
+      child.stdout.destroy();
       forget();
       end(outcome);
     };
     const timer = setTimeout(() => stop({ failed: { signal: "SIGKILL" } }), limitMs);
-    child.stdout?.on("data", (chunk: Buffer) => {
+    child.stdout.on("data", (chunk: Buffer) => {
       if (over) {
         chunk.fill(0);
         return;
@@ -71,14 +67,8 @@ export function readRunOutput(
       forget();
       end({ failed: {} });
     });
-    child.once("close", async (code, signal) => {
-      const refusal = await refused;
+    child.once("close", (code, signal) => {
       if (done) return;
-      if (refusal) {
-        forget();
-        end({ failed: {} });
-        return;
-      }
       if (code !== 0) {
         forget();
         end({

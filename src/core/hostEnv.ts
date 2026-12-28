@@ -1,6 +1,7 @@
 import { delimiter, win32 } from "node:path";
 import { SETTING_PREFIXES } from "../shared/envSettings";
 import { hostPlatform } from "./platform";
+import type { TaskShell } from "./session/session";
 import { DEV_STARTER_SETTING } from "./update/devStarter";
 import { installerDirs, type LoginShellMiss, readLoginShellPath } from "./userBin";
 import { windowsGit } from "./windowsGit";
@@ -349,16 +350,40 @@ function inheritedParameters(): string[] {
 }
 
 /**
+ * What a task in a worker environment needs of the route: the endpoint's port,
+ * which a relay listens on inside so that every address reads the same there,
+ * the task's key file, which stays outside, and git's settings with no helper
+ * and no key (docs/worker-environments.md, "Git").
+ */
+export function environmentGitRoute(
+  taskId: string,
+): { port: number; keyFile: string; parameters: string[] } | undefined {
+  if (!gitRoute) return undefined;
+  const { endpoint } = gitRoute;
+  return {
+    port: Number(new URL(endpoint).port),
+    keyFile: gitRoute.taskKey(taskId),
+    parameters: [
+      ...gitRoute
+        .hosts(gitRoute.resetHosts())
+        .map((host) => configEntry(`url.${endpoint}/forge/${host}/.insteadOf`, `https://${host}/`)),
+      configEntry(`http.${endpoint}/.proxy`, ""),
+    ],
+  };
+}
+
+/**
  * A task's shell with its key for the app's git endpoint laid in: every
  * crewmate's shell, whatever its client, takes its environment through
  * `withTaskShell`, so the key reaches each command the task runs. Unchanged
  * before the endpoint opens.
  */
 export function withTaskGitKey(
-  shell: { env: Readonly<Record<string, string>>; path: readonly string[] } | undefined,
+  shell: TaskShell | undefined,
   taskId: string,
-): { env: Readonly<Record<string, string>>; path: readonly string[] } | undefined {
-  if (!gitRoute) return shell;
+): TaskShell | undefined {
+  // Its container's git reaches the endpoint through a relay that holds the key outside.
+  if (!gitRoute || shell?.enter) return shell;
   const file = gitRoute.taskKey(taskId);
   return { env: { ...shell?.env, [GIT_KEY_ENV]: file }, path: shell?.path ?? [] };
 }
@@ -379,27 +404,12 @@ export function gitOperationKey(
 }
 
 /**
- * What keeps a program a crew session starts out of a Mac's Dock: two
- * undocumented macOS variables that make an app skip its check-in with
- * LaunchServices, inherited by everything it starts (`silentLaunch.ts`).
- * The second must be exactly "0": with "1" an app that skips the check-in
- * aborts. Under them `lsappinfo` lists nothing and AppleScript's
- * "is running" answers false.
- */
-export const SILENT_LAUNCH_VARIABLES = {
-  __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
-  LSDONOTABORTIFNOASN: "0",
-} as const;
-
-/**
  * `hostEnv` for a program the person uses themselves, such as a terminal a
  * step opens: their own git, without the app's route, which would refuse
- * them for want of a task's key, and apps that show in their Dock as usual.
+ * them for want of a task's key.
  */
 export function personEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const env = hostEnv(extra);
-  // Held only by an app a crew session started: the person's programs show as usual.
-  for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) delete env[name];
   if (!gitRoute) return env;
   const own = inheritedParameters();
   if (own.length > 0) env.GIT_CONFIG_PARAMETERS = own.join(" ");
@@ -606,6 +616,9 @@ export function hostEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   for (const prefix of SETTING_PREFIXES) delete inherited[`${prefix}${DEV_STARTER_SETTING}`];
   for (const name of REPOSITORY_GIT_VARIABLES) delete inherited[name];
   for (const name of INHERITED_GIT_ROUTE) delete inherited[name];
+  // Electron writes this into its own environment on a Linux computer with no session
+  // bus. Podman takes any address for a session, and then no container of it starts.
+  if (inherited.DBUS_SESSION_BUS_ADDRESS === "disabled:") delete inherited.DBUS_SESSION_BUS_ADDRESS;
   // An older app's helper printed its sign-in; a child of this one never names it.
   if (/git-askpass$/.test(inherited.GIT_ASKPASS ?? "")) delete inherited.GIT_ASKPASS;
   return {

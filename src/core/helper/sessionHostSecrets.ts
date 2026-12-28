@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PlacedSpec } from "@shared/work";
 import {
+  type PlacedSecretAskInput,
   placedSecretAskAnswerSchema,
   placedSecretBringAnswerSchema,
   placedSecretTakeAnswerSchema,
@@ -9,7 +10,6 @@ import {
 import { contractChange, listsChange } from "../connection/contractChanges";
 import { hostEnv } from "../hostEnv";
 import { SECRET_BRING_WORDS } from "../secrets/commandWords";
-import { silentEnvironment } from "../silentLaunch";
 import { SecretUsesThere } from "./secretUses";
 import type { SessionHostAsks } from "./sessionHostAsks";
 import type { Held } from "./sessionHostHeld";
@@ -20,6 +20,9 @@ import { secretsCommand } from "./toolCallbacks";
 const SECRET_ASK_HOW = contractChange("secret-ask-how");
 /** A home that answers a status read of an ask (`secret-ask-status.md`). */
 const SECRET_ASK_STATUS = contractChange("secret-ask-status");
+/** A home that hands a kept secret to one of its connections for a task here (`secret-gives-elsewhere.md`). */
+const SECRET_GIVES_ELSEWHERE = contractChange("secret-gives-elsewhere");
+const SECRET_GIVE_PLACES = contractChange("secret-give-places");
 /** A home that hands a bring's kept keys to its program here (`secret-bring-uses-elsewhere.md`). */
 const SECRET_BRING_USES_ELSEWHERE = contractChange("secret-bring-uses-elsewhere");
 /** A home that takes a key this task's own browser shows (`secret-bring-pages.md`). */
@@ -60,7 +63,7 @@ export class SessionHostSecrets {
       this.secretUses.get(held.task) ??
       new SecretUsesThere({
         runsDir,
-        environment: () => silentEnvironment(hostEnv()),
+        environment: () => hostEnv(),
         ...(this.options.commandFolders ? { commandFolders: this.options.commandFolders } : {}),
         takesFilesRemoved: () =>
           listsChange(this.options.homeChanges?.() ?? null, SECRET_RUN_FILES),
@@ -92,18 +95,23 @@ export class SessionHostSecrets {
       });
     this.secretUses.set(held.task, uses);
     // Its asks to keep a secret, raised on the home's own card, while the home takes them.
+    const asks = spec.secretAsks
+      ? async (input: PlacedSecretAskInput) =>
+          placedSecretAskAnswerSchema.parse(
+            await this.host.home.call(held, "inf:work:secret-ask", {
+              callId: randomUUID(),
+              input,
+            }),
+          )
+      : undefined;
     uses.offerAsks(
-      spec.secretAsks
-        ? async (input) =>
-            placedSecretAskAnswerSchema.parse(
-              await this.host.home.call(held, "inf:work:secret-ask", {
-                callId: randomUUID(),
-                input,
-              }),
-            )
-        : undefined,
+      asks,
       listsChange(this.options.homeChanges?.() ?? null, SECRET_ASK_HOW),
       listsChange(this.options.homeChanges?.() ?? null, SECRET_ASK_STATUS),
+    );
+    uses.offerGives(
+      listsChange(this.options.homeChanges?.() ?? null, SECRET_GIVES_ELSEWHERE) ? asks : undefined,
+      listsChange(this.options.homeChanges?.() ?? null, SECRET_GIVE_PLACES),
     );
     // Its brings from another tool here, kept by the home's Secrets, while the home takes them.
     uses.offerBrings(

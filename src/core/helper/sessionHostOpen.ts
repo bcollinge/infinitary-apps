@@ -10,10 +10,12 @@ import { appToolWordsFor, servedAsTools, splitAppCommands } from "../axi/appTool
 import { withAppToolWords } from "../axi/appToolWords";
 import { heldCommandTool, READER_RECORD_REFUSALS } from "../axi/crewCommandTool";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { containedOpen } from "../environments/containedOpen";
 import { withTaskGitKey } from "../hostEnv";
 import { crewmateBuild, crewmateContractStamp, crewmateResume } from "../orchestrator/crewSession";
 import { crewmateToolsFor } from "../pi/crewmateTaskTools";
 import { sessionPolicy } from "../policy/sessionPolicy";
+import { CREW_GUIDE_TOOL_NAME } from "../prompts/crewGuides";
 import { sourceContext, sourceIdentity } from "../selfSource/resolve";
 import { serveAnswerFiles } from "../session/answerFiles";
 import { SESSION_COMPACTION } from "../session/compaction";
@@ -33,7 +35,6 @@ import {
 import { APP_TOOL_REQUESTS } from "../session/toolCrossing";
 import { bindTools } from "../session/tools";
 import { sameNames } from "../session/workRecovery";
-import { silentOpenLine, withSilentLaunch } from "../silentLaunch";
 import { withCommitName } from "../workspace/commitName";
 import { conversationHostedTools } from "./besideHosted";
 import { homeActionGate, homeCrewHooks } from "./homeActionGate";
@@ -69,7 +70,7 @@ type OpenHost = {
   readonly now: () => number;
   readonly outbox: Pick<SessionHostOutbox, "writeOut">;
   readonly jobEnds: Pick<JobEnds, "clientEnded" | "clientNamed">;
-  readonly updates: Pick<UpdateSaves<Held>, "carriedOn">;
+  readonly updates: Pick<UpdateSaves<Held>, "carriedOn" | "holding">;
   readonly home: SessionHostAsks;
   readonly secrets: Pick<SessionHostSecrets, "usesOf">;
   log(line: string): void;
@@ -190,9 +191,7 @@ export class SessionHostOpen {
       // closed, and only a failed factory.open below releases the personal
       // copy's reader.
       const commitName = await this.options.commitName?.(folders.work, held.task);
-      // How this computer's own shell opens things, which the home cannot know.
-      const openLine = spec.fenced ? undefined : silentOpenLine();
-      const instructions = `${spec.instructions}\n${sourceFacts}${openLine ? `\n\n${openLine}` : ""}`;
+      const instructions = `${spec.instructions}\n${sourceFacts}`;
       // This computer's own policy adds to what the home read for the task:
       // with personal resources off here, neither the kept copy nor this
       // user's own home folder is read (docs/managed-policy.md).
@@ -268,13 +267,19 @@ export class SessionHostOpen {
             (
               this.options.tools ??
               crewmateToolsFor(words).filter(
-                (tool) => FORWARDED_TOOLS.has(tool.name) || hosted.runsHere(tool.name),
+                (tool) =>
+                  FORWARDED_TOOLS.has(tool.name) ||
+                  hosted.runsHere(tool.name) ||
+                  tool.name === CREW_GUIDE_TOOL_NAME,
               )
             ).filter((tool) => spec.tools.includes(tool.name)),
             {
               ...toolCallbacks(this.host.home.asks(held), folders, this.options),
               ...(granted?.browser ? { browser: granted.browser } : {}),
               ...hosted.callbacks,
+              ...(spec.fenced ? { fenced: true as const } : {}),
+              // Named in `spec.tools` only by a home whose prompt leaves the texts to it.
+              guides: true,
             },
           ),
         ),
@@ -324,7 +329,7 @@ export class SessionHostOpen {
       // with this task's own key (docs/forge.md, "Crew git through the app").
       const baseShell = spec.fenced
         ? (appShell ?? granted?.shell)
-        : withSilentLaunch(withTaskGitKey(appShell ?? granted?.shell, held.task));
+        : withTaskGitKey(appShell ?? granted?.shell, held.task);
       const sessionSpec: SessionSpec = {
         machine: LOCAL_MACHINE_ID,
         owner: held.task,
@@ -373,9 +378,13 @@ export class SessionHostOpen {
         ...(personal ? { personalRoot: personal.root } : {}),
         ...(noClaudePluginSkills ? { noClaudePluginSkills: true as const } : {}),
         ...(noRepositorySkills ? { noRepositorySkills: true as const } : {}),
+        projectFilesSkipped: (files) => {
+          held.skippedProjectFiles = files;
+        },
         builtins: "coding",
         // The fence this computer's own factories build, as the home's (`fenced-reader.md`).
         ...(spec.fenced ? { fenced: true as const } : {}),
+        ...(spec.runsIn ? { runsIn: spec.runsIn } : {}),
         tools,
         ...(hosted.providerSearch !== undefined ? { providerSearch: hosted.providerSearch } : {}),
         ...(commitName
@@ -406,9 +415,17 @@ export class SessionHostOpen {
           this.host.home.call(held, channel, fields, signal),
         ),
       };
+      held.skippedProjectFiles = undefined;
       let session: ModelSession;
       try {
-        session = await factory.open(sessionSpec);
+        session = await factory.open(
+          await containedOpen(this.options.environments, sessionSpec, [
+            folders.evidence,
+            folders.temp,
+            folders.cardBodies,
+            folders.sourceCards,
+          ]),
+        );
       } catch (caught) {
         personal?.release();
         throw caught;
@@ -467,7 +484,8 @@ export class SessionHostOpen {
               this.host.record(held, { type: "background_work_changed", count: event.count });
               // A client that ended (`count` unknown) took what it ran with it.
               if (event.count === undefined) this.host.jobEnds.clientEnded(held.task);
-              else if (!held.state.closed) this.host.jobEnds.clientNamed(held.task, event.tasks);
+              else if (!held.state.closed)
+                this.host.jobEnds.clientNamed(held.task, event.tasks, this.host.updates.holding);
               this.host.tellWorking();
               return;
             }

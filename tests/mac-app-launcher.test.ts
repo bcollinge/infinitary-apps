@@ -15,8 +15,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { cloneOrCopy } from "../scripts/clone-or-copy.ts";
-import { SILENT_LAUNCH_VARIABLES } from "../src/core/hostEnv";
 import { appExecutable } from "../src/main/appExecutable";
+import { longProcessList } from "./helpers/longProcessList";
+import { processTable } from "./helpers/processTable";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -157,9 +158,6 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
     });
 
   beforeAll(() => {
-    // lsappinfo returns nothing under the variables a crewmate's shell carries
-    // (docs/silent-launches.md).
-    for (const name of Object.keys(SILENT_LAUNCH_VARIABLES)) vi.stubEnv(name, undefined);
     const dir = realpathSync(scratchDir("infinitary-app-launcher-"));
     home = join(dir, "home");
     mkdirSync(home);
@@ -174,8 +172,6 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
       execFileSync("/usr/bin/plutil", ["-replace", key, "-string", value, file]);
     const info = join(app, "Contents", "Info.plist");
     plist("CFBundleIdentifier", BUNDLE_ID, info);
-    // No Dock icon on the computer of whoever runs this.
-    execFileSync("/usr/bin/plutil", ["-replace", "LSUIElement", "-bool", "YES", info]);
     plist("CFBundleName", NAME, info);
     plist("CFBundleExecutable", NAME, info);
     renameSync(join(app, "Contents", "MacOS", "Electron"), join(app, "Contents", "MacOS", NAME));
@@ -215,7 +211,6 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
   }, MAKE_BUDGET_MS);
 
   afterAll(async () => {
-    vi.unstubAllEnvs();
     if (!app) return;
     for (const child of started) {
       if (child.exitCode !== null || child.signalCode !== null) continue;
@@ -331,8 +326,6 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
         // What a click on the app in the Dock, Finder or Spotlight asks of
         // macOS, the stand-in's home pinned as it is for the other starts.
         execFileSync("/usr/bin/open", [
-          // In the background, so it takes no focus from whoever runs this.
-          "-g",
           "-a",
           app,
           "--env",
@@ -441,35 +434,13 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
     async () => {
       const run = start(["run"]);
       await reported(report, (line) => line.pid === run.pid && line.ready === true);
-      // Other programs with command lines long enough that the whole list
-      // runs past the buffer on any Mac, as it did on a busy one. Each says it
-      // is up once it runs, so its command line is in the process table, and
-      // joins the started children the file's own cleanup ends.
-      const others = [0, 1].map(() => {
-        const other = spawn(
-          process.execPath,
-          ["-e", "process.stdout.write('up'); setInterval(() => {}, 1000)", "x".repeat(600_000)],
-          { stdio: ["ignore", "pipe", "ignore"] },
-        );
-        started.push(other);
-        return other;
-      });
+      const list = await longProcessList();
       try {
-        await Promise.all(
-          others.map(
-            (other) =>
-              new Promise((resolve, reject) => {
-                other.stdout?.once("data", resolve);
-                other.once("exit", (code) => reject(new Error(`exited ${code} before it was up`)));
-              }),
-          ),
-        );
-        const whole = spawnSync("/bin/ps", ["-axwwo", "pid=,command="], { maxBuffer: Infinity });
-        expect(whole.stdout.length).toBeGreaterThan(CHILD_OUTPUT_BUFFER);
+        const listedBytes = processTable().reduce((bytes, row) => bytes + row.command.length, 0);
+        expect(listedBytes).toBeGreaterThan(CHILD_OUTPUT_BUFFER);
         expect(standInProcesses(app)).toContain(run.pid);
       } finally {
-        for (const other of others) other.kill("SIGKILL");
-        await Promise.all(others.map(ended));
+        await list.end();
         run.kill("SIGKILL");
         await ended(run);
       }

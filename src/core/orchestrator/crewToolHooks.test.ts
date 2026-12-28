@@ -24,7 +24,6 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { backgroundJobReceipt } from "../pi/bashWords";
 import { LoadLine } from "../placed/loadLine";
-import { configureSilentLaunch } from "../silentLaunch";
 import { UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -417,24 +416,5 @@ describe("the possible-repetition wake", () => {
     expect(wakes[0]?.line).toContain(
       `Latest available usage reading (not a total): ${JSON.stringify(facts.usage)}.`,
     );
-  });
-});
-
-// Intent: the user's ask that every session open apps silently in the
-// background: a crewmate's shell on this computer, whatever its client.
-describe("a crewmate's shell where the computer launches silently", () => {
-  it("carries the variables and finds the app's open first", async () => {
-    const { supervisor } = setup(fakeCrewmate());
-    configureSilentLaunch({ binDir: "/app/open-bin" });
-    try {
-      const shell = await supervisor.toolHooks.homeShell("task-1", { tools: [], cwd: "/work" });
-      expect(shell?.env).toMatchObject({
-        __LSDONTCONNECTTOLAUNCHSERVICESD: "1",
-        LSDONOTABORTIFNOASN: "0",
-      });
-      expect(shell?.path).toEqual(["/app/open-bin"]);
-    } finally {
-      configureSilentLaunch(undefined);
-    }
   });
 });
