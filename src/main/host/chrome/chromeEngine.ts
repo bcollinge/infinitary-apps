@@ -1567,7 +1567,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           url: () => page?.page.url() ?? "",
           evaluate: (expression: string) =>
             page ? page.evaluate(expression) : Promise.resolve(null),
-          shown: async () => !withoutDesktop && (await state.dock.isOut(await windowOf())) === true,
+          shown: async () => (await state.dock.isOut(await windowOf())) === true && !withoutDesktop,
           windowState: async () =>
             (
               await state.pipe.send<{ bounds: { windowState?: string } }>(
