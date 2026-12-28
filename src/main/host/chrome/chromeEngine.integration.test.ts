@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer as createSecureServer } from "node:https";
@@ -14,6 +15,7 @@ import {
   type HostDialogAnswer,
   type HostPageDialog,
 } from "@core/host";
+import { personEnv } from "@core/hostEnv";
 import { createOrgTelemetry } from "@core/usageReport/createOrgTelemetry";
 import { type BrowserRules, NO_BROWSER_RULES } from "@shared/browserRules";
 import type { TaskBrowserFrame } from "@shared/taskBrowser";
@@ -70,6 +72,29 @@ vi.setConfig({ testTimeout: 15_000 });
 
 serveChromeEngineSite();
 
+/**
+ * How many windows the browser's processes own on the screen, from
+ * macOS's own window list: a headless Chrome reports a window state of its own
+ * making, which says nothing of the screen.
+ */
+function macWindows(pids: readonly number[]): number {
+  const script =
+    'ObjC.import("CoreGraphics"); ObjC.bindFunction("CFMakeCollectable", ["id", ["void *"]]); JSON.stringify(ObjC.deepUnwrap($.CFMakeCollectable($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly, $.kCGNullWindowID))).map((w) => w.kCGWindowOwnerPID))';
+  const owners = JSON.parse(
+    execFileSync("/usr/bin/osascript", ["-l", "JavaScript", "-e", script], { encoding: "utf8" }),
+  ) as number[];
+  return owners.filter((pid) => pids.includes(pid)).length;
+}
+
+function chromeProcesses(dir: string): number[] {
+  return execFileSync("/usr/bin/pgrep", ["-f", `user-data-dir=${join(dir, "profile")}`], {
+    encoding: "utf8",
+  })
+    .split("\n")
+    .filter(Boolean)
+    .map(Number);
+}
+
 describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", () => {
   it("opens a page in this computer's Chrome that sites see as Google Chrome, not automation", async () => {
     const { open } = await opening();
@@ -97,14 +122,40 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     expect(existsSync(join(dir, "downloads"))).toBe(false);
   });
 
+  // The captain's report that task browsers "get added to the dock", and the
+  // card "May I run crewmates' browsers with no window at all?": on a Mac the
+  // Chrome has no window on screen and macOS does not count it as running.
+  it.runIf(process.platform === "darwin")(
+    "puts no window on a Mac's screen and no Chrome in its list of running apps",
+    async () => {
+      const dir = scratchDir("chrome-engine-");
+      const kept = engine(dir, { kept: true });
+      const page = await kept.open((await opening()).open);
+      await page.load(local("/"));
+      const pids = chromeProcesses(dir);
+      expect(pids.length).toBeGreaterThan(0);
+      expect(macWindows(pids)).toBe(0);
+      // Under a crew shell's variables lsappinfo lists nothing, which would pass for any Chrome.
+      const listed = execFileSync("/usr/bin/lsappinfo", ["list"], {
+        env: personEnv(),
+        encoding: "utf8",
+      });
+      expect(listed).toContain("pid = ");
+      expect(pids.filter((pid) => new RegExp(`pid = ${pid}\\b`).test(listed))).toEqual([]);
+      page.close();
+    },
+  );
+
   // INF-9921's approved plan, approach stop-flashes: on Linux a picture
   // never brings Chrome's minimized window onto the screen, which it did
   // for every picture before; Mac and Windows never did.
   it("takes every picture of a long page without bringing its window onto the screen", async () => {
     const { open } = await opening();
-    const running = engine();
+    const dir = scratchDir("chrome-engine-");
+    const running = engine(dir);
     const page = await running.open(open);
     await page.load(local("/long"));
+    const pids = process.platform === "darwin" ? chromeProcesses(dir) : [];
     const reading = running.pages()[0];
     if (!reading) throw new Error("no page");
     await reading.evaluate("window.scrollTo(0, 3000)");
@@ -112,7 +163,13 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     let shown = 0;
     const watching = (async () => {
       while (!pictured) {
-        if (await reading.shown()) shown += 1;
+        if (process.platform !== "darwin") {
+          if (await reading.shown()) shown += 1;
+          continue;
+        }
+        shown += macWindows(pids);
+        // The window list is read synchronously; let the capture run between reads.
+        await new Promise((resolve) => setImmediate(resolve));
       }
     })();
     const view = await page.capture({ fullPage: false });

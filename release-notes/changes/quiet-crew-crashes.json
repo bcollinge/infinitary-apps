@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "quiet-crew-crashes",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crash in a crewmate's work no longer puts a message on your Mac's screen",
+      "body": "When a program a crewmate started crashed, such as Chrome in a test, macOS showed you a \"quit unexpectedly\" message, one for each crash. Those messages no longer appear. Your own apps still show theirs, and the Mac still saves a report of every crash. A command that goes around this, such as one that runs a system service, is not covered.",
+      "noPicture": "Nothing new is drawn; the Mac's own messages no longer appear.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

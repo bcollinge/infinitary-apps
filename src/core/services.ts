@@ -100,6 +100,7 @@ import { crewApprovals } from "./policy/crewApprovals";
 import { startHomePolicy } from "./policy/homePolicy";
 import { startLocalYes } from "./policy/localYesWiring";
 import { ShellPreferencesService } from "./preferences/shellPreferences";
+import { adoptQuietCrash } from "./quietCrash";
 import { type BudgetCopy, budgetCopiesOf } from "./quota/budgetRows";
 import { lateHomeCredits, startHomeCredits } from "./quota/homeCredits";
 import { claudeLoginFoldersOf } from "./quota/homeQuota";
@@ -117,6 +118,7 @@ import { startHomeSessionFactories } from "./session/homeSessionFactories";
 import { LOCAL_MACHINE_ID, type SessionFactories } from "./session/session";
 import { startHomeSharing } from "./sharing/homeSharing";
 import { newestProvider, OutputReports } from "./sharing/outputReport";
+import { adoptSilentLaunch } from "./silentLaunch";
 import { startHomeSql } from "./sql/homeSql";
 import { SettledBeforeAct } from "./standby/settled";
 import { readStandIns } from "./standIns";
@@ -208,6 +210,10 @@ async function buildServices(
   // The app's own git (git integration phase 2): every host git runs it and
   // a crewmate's shell finds it first, before anything below runs git.
   adoptBundledGit(host.app);
+  // Whether crew sessions' apps stay out of the Dock and crash without a
+  // message here, asked of macOS once; awaited with the search path, before
+  // any session can open.
+  const quietCrew = Promise.all([adoptSilentLaunch(host.app), adoptQuietCrash(host.app)]);
   const auth = await PiAuthService.create(paths);
   // Settled reads move the lists and the news; wired once the feed exists.
   let onCatalogSettled: () => void = () => {};
@@ -241,6 +247,7 @@ async function buildServices(
   await vault.warm();
   startTimings.mark("account-warm");
   await loginPath;
+  await quietCrew;
   startTimings.mark("shell-path");
   const claudeLoginFolders = () => claudeLoginFoldersOf(vault);
   // Checked at the top of this start, before anything could write to it.

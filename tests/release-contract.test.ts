@@ -482,6 +482,18 @@ describe("electron-builder configuration", () => {
     });
   });
 
+  // The Mac silent-launch and crash fixes need both resources outside app.asar.
+  it("ships the crew's open and nohup scripts and the Mac crash launcher outside the archive", () => {
+    expect(parsed.extraResources).toContainEqual({ from: "resources/open-bin", to: "open-bin" });
+    expect(parsed.extraResources).toContainEqual(
+      expect.objectContaining({
+        from: "vendor/load-bin",
+        to: "load-bin",
+        filter: expect.arrayContaining(["infinitary-quiet-crash"]),
+      }),
+    );
+  });
+
   it("ships the app's own git for both architectures outside the archive, with its search-path directory", () => {
     const entries = (parsed.extraResources as Array<{ from?: unknown; to?: unknown }>).map(
       (entry) => ({ from: entry.from, to: entry.to }),

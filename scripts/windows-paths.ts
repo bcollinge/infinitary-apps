@@ -30,6 +30,7 @@ function otherSystemOnly(path: string): boolean {
     path === "scripts/load-supervisor.c" ||
     path === "scripts/task-keeper.c" ||
     path === "scripts/fseventsd-restart.c" ||
+    path === "scripts/quiet-crash.c" ||
     path === "scripts/folder-watch.c" ||
     path === "scripts/git-launcher.c"
   );

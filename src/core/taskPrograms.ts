@@ -3,6 +3,7 @@ import { inTaskGroup } from "./crewGroups";
 import { hostEnv } from "./hostEnv";
 import { loadBinProgram } from "./loadBin";
 import { hostPlatform } from "./platform";
+import { quietCrash } from "./quietCrash";
 
 /**
  * Every program the app starts for a task - a crewmate's shell commands,
@@ -38,7 +39,8 @@ import { hostPlatform } from "./platform";
  * program's own.
  *
  * A Mac and Windows have no such killer, and there no leftover's parent is a
- * program a crewmate can end: the command comes back unchanged.
+ * program a crewmate can end. On a Mac a program with an owner goes through
+ * the launcher that sends crashes to the system reporter; Windows starts it unchanged.
  */
 
 export const TASK_OOM_SCORE_ADJ = 500;
@@ -96,6 +98,7 @@ export function asTaskProgram(
   platform: NodeJS.Platform = hostPlatform(),
   task?: TaskProgramOwner,
 ): TaskProgramCommand {
+  if (platform === "darwin" && task) return quietCrash(file, args);
   if (platform !== "linux") return { file, args: [...args] };
   const first = keeper ?? file;
   const rest = keeper ? [file, ...args] : args;

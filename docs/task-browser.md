@@ -181,8 +181,7 @@ So each engine refuses such a move before Chrome acts on it, in three ways:
   or that sends a form to one from a script (`form.submit()`,
   which no submit event announces),
   keeps Chrome's question until someone answers it in Chrome's window,
-  which on a Mac goes back to the Dock when a person brings it out ("The person's own browser on a Mac"),
-  and on Linux until the page closes.
+  or until the page closes on a Mac or Linux, where the browser has no window.
   With no app claiming it, Chrome on macOS and Windows asks nothing and the page is left alone; Chrome on Linux hands every such address to xdg-open and asks all the same, so there the page goes to a blank page and back whether or not an app claims it.
 
 A new window or tab to such an address is refused by the core like any other second page ("A second page").
@@ -309,7 +308,9 @@ While the crewmate drives, a page that asks for a passkey (`navigator.credential
 A passkey request the page asks for never reaches the Mac's own passkey prompt, which would attach to the hidden window and wait for a person nobody can see.
 The host also answers that no passkey this device holds can be used (`isUserVerifyingPlatformAuthenticatorAvailable`).
 A quiet request that only offers saved passkeys in a sign-in field (`mediation: "conditional"`) is never offered: the page guard answers that the browser has none (`isConditionalMediationAvailable` is false, as are `conditionalGet` and `conditionalCreate` in `getClientCapabilities`), so a site asks through its own passkey button, which the host sees.
-A site that makes the quiet request anyway has it left to wait as the page made it; in the Chrome engine a person who picks a passkey it offers meets the system's own prompt in Chrome's window, the one passkey path the host does not ask about.
+A site that makes the quiet request anyway has it left to wait as the page made it;
+in a windowed Chrome engine a person who picks a passkey it offers meets the system's own prompt in Chrome's window,
+the one passkey path the host does not ask about.
 The crewmate is told once, by site (`HostBrowserRefusal` `passkey`): the site asked for a passkey, the browser said none is available, to look on the page for another way, and that a sign-in is still the captain's to make.
 While the captain holds the page, a passkey request is the captain's ("A site's asks").
 
@@ -361,7 +362,7 @@ Chrome also ends the tracks itself when the permission is set to denied.
 
 A passkey in Chrome can use the computer's own passkeys, which only a person at that computer can use, in Chrome's own window there.
 So a passkey request is the captain's only where the captain's window is on the computer the browser runs on,
-that computer is not a Linux one,
+the browser has its own window,
 and Chrome is the engine (`TaskBrowsers.captainAt`,
 from the window that asked:
 at the home,
@@ -375,10 +376,10 @@ The system draws its passkey prompt only on a real Chrome window on that compute
 There the device check says yes, and the request waits in the row `<site> asks for a passkey. Using it brings Chrome's window onto your screen.` with Use passkey and Not now.
 Not now ends it as not allowed, as anywhere else, so the site offers a password or a code, and Chrome never sees it.
 Use passkey lets the page's call run in Chrome and brings Chrome's window to the front (`HostBrowserPage.showWindow`) for the system's prompt; the row then reads `<site> asks for a passkey. Chrome shows its prompt in its own window.` with Show Chrome window, which brings the window forward again when it went behind another (the fact's `ask` carries `allowed`).
-When the request ends, answered or not, Chrome's window goes back to the Dock, whatever brought it out; Return control puts every Chrome window of the browser back to the Dock too, so one that came out by itself never stays on screen.
+When the request ends, answered or not, Chrome minimizes its window; Return control minimizes every Chrome window of the browser.
 Anywhere else,
 on the built-in engine,
-and in Chrome on Linux,
+and in the installed engine on a Mac or Linux,
 which has no window for the prompt,
 the passkey request ends at once as not allowed,
 so the site offers a password or a code,
@@ -1056,7 +1057,12 @@ A crewmate may save the command that starts its page with `open <url> --start '<
 The host keeps the command, the folder the command's shell was in, the page's origin and the wait in one owner-only file, `page-start.json`, in the task's own folder on the computer that runs its browser, beside its kept page; one for each task, the newest replacing the last, removed at the task's close, and never part of a card or of a fact a view or phone reads.
 At that open, if the address answers, the start is only kept; if nothing answers, the host runs it at once and opens the page once it answers, and the answer says which happened.
 That wait for the build is outside the task's command queue, so the captain's moves on the browser and every other command still answer within 30 seconds; only the crewmate's open waits, its answer kept for its next command once its shell's limit passes, and the open itself then joins the queue.
-The host runs it with the person's environment (`hostEnv`), below the window's priority (`atUtilityQos`), in the kept folder, in a process group of its own that counts to the task, with its output in `temp/page-start.log` in the task's folder.
+The host runs it with the person's environment (`hostEnv`),
+on a Mac with [silent launches](silent-launches.md),
+below the window's priority (`atUtilityQos`),
+in the kept folder,
+in a process group of its own that counts to the task,
+with its output in `temp/page-start.log` in the task's folder.
 It is not a crewmate's job: its exit wakes nobody by itself, and it is no proof of life for the idle ladder.
 The task's shell is not laid over it, since that shell is lent to a crewmate's conversation and a restart may have none, so a start command cannot reach the task's own commands.
 When a check during an outage finds a start kept for that origin, the host runs it instead of waking the crewmate: the open fact carries `starting` beside `unanswered`, the view's line reads `Nothing answers at <site>, so Infinitary is starting it again. The page shows here once it answers.`, and the page loads once the address answers, with no model asked; the check that started it loads it, once, and only while the page is still on that origin, so a page moved on meanwhile stays where it is.
@@ -1637,7 +1643,7 @@ These windows are not the app's.
 When a task opens a browser, the computer running the task tries its own Google Chrome first, then Microsoft Edge, then the built-in engine.
 Neither browser is downloaded by Infinitary, and no app setting chooses one.
 An installed browser is skipped if it is missing, too old, or cannot start or answer, including when a company policy prevents it.
-Too old is older than 135, the first version that draws the in-page dropdown, and on a Mac older than 156, the first version that draws a window created minimized, as every task browser's window is: an older one there runs the page but answers no picture and streams no frame.
+The oldest supported version is 135, the first that draws the in-page dropdown, or 156 on a Mac.
 The app logs each refusal and the built-in page records the last reason as a typed fact (`HostBrowserEngine`, `src/core/host.ts`).
 `findInstalledBrowser` checks the browsers’ standard stable installation paths on macOS, Windows and Linux.
 Automated journeys explicitly pin the built-in engine unless an internal trial requests Chrome, which does not try Edge.
@@ -1666,8 +1672,7 @@ It uses its installed browser identity and does not suppress its automation indi
   in memory only,
   whose one proxy is the browser's connection guard,
   loopback included (`<-loopback>`),
-  and whose first page is a minimized window of its own,
-  or on Linux no window (`src/main/host/chrome/chromeEngine.ts`).
+  and whose first page has a minimized window on Windows and no desktop window on a Mac or Linux (`src/main/host/chrome/chromeEngine.ts`).
   Closing the browser ends the context and everything it held.
   The kept profile runs in a separate process whose default context keeps its sign-ins on disk ("Signed-in sites").
   Remove clears a site's page storage there through a page's session, an open page's or a blank one held at its start for it, since Chrome answers the browser's own session with an internal error.
@@ -1684,7 +1689,7 @@ It uses its installed browser identity and does not suppress its automation indi
   with no `DISPLAY` or `WAYLAND_DISPLAY` in its environment,
   since its graphics libraries would otherwise still connect to the desktop.
   Its pages are never minimized,
-  as they are on other computers:
+  as they are on Windows:
   there Chrome draws a minimized page's first frame only sometimes,
   and without one it loses a press and answers no picture.
   Sites read a 1920 by 1080 screen (`--ozone-override-screen-size`),
@@ -1711,8 +1716,12 @@ It uses its installed browser identity and does not suppress its automation indi
   An engine's page that does not answer within five seconds is closed and a new one asked once,
   and when that one does not answer either,
   the paste reaches the page with nothing to paste rather than waiting for good.
-- Chrome adds no automation sign of its own to the page (`--disable-blink-features=AutomationControlled`), and the host sets no user agent: sites see the Chrome that is installed.
-  On a Mac it uses a stand-in keychain (`--use-mock-keychain`), so Chrome's own stored passwords and keys never reach the person's keychain; the system's passkeys are still offered, as "A passkey request" says.
+- Chrome adds no automation sign of its own to the page (`--disable-blink-features=AutomationControlled`).
+- On a Mac, the installed engine runs headless (`--headless=new`): a minimized window still sits in the Dock and a window moved off the screen stays partly in sight.
+  The browser process carries `SILENT_LAUNCH_VARIABLES` ([silent launches](silent-launches.md)),
+  so macOS does not count it as running or send it links or Dock clicks meant for the person's own browser.
+  Instead of the headless user agent, sites receive the installed Chrome's or Edge's normal user agent (`macUserAgent`); details such as the full version and processor are left blank.
+  Without a window the browser cannot show a passkey prompt ("A site's asks").
 - Chrome drops a pointer event that reaches a new document before its first frame, so a click, hover or drag waits up to a second for the page to draw (`pageDrawn`).
 - The page is sized, never the installed browser's window, whose own bars take room of their own.
   On Windows,
@@ -1735,7 +1744,7 @@ It uses its installed browser identity and does not suppress its automation indi
 - What the built-in engine does through Electron, the host does over Chrome's protocol (`src/main/host/chrome/chromePage.ts`): every request and navigation is paused and asked of the core, each document's answer is paused too so a redirect to another app is refused ("A move to another app"), a frame's inside a frame from another site and every worker's included, and a frame or worker whose requests could not be heard stays held; a websocket, which Chrome's pausing never sees, is judged by the guard, the guard's sign-in is answered and a site's sign-in box refused, a certificate that does not verify ends its request with its `ERR_CERT_` code, every permission is refused but what the captain allowed once, set on the browser's context and reset to denied when control returns, a download from any frame of the page is saved where the core says ("A download"), and a dialog, which waits for the core's answer ("A page's dialog"), or a request for a file goes to the core.
 - A page another page opened shares its opener's context, so the opener's sign-ins reach it.
   Chrome holds it at its start until the core lets it in; a page the core refuses runs with every request it makes held, and closes.
-  Chrome opens such a page as a tab in its opener's window, or in a window of its own when the site asks for a size, and shows that window while it opens; the host minimizes the window again.
+  Chrome opens such a page as a tab, or in a window of its own when the site asks for a size; on Windows the host minimizes the window again.
   The host sends every command that prepares a page without waiting for its answer, then lets the page run: Chrome answers some only once the page runs, as for a page a form opens with its answer.
 - The page commands both engines share - the outline,
   input at a point,
@@ -1758,43 +1767,8 @@ An installed engine on that page shows no line, since nothing has shown Google r
 
 ### The person's own browser on a Mac
 
-On a Mac, the installed engine's Chrome or Edge is the person's own app run from its own bundle, so macOS counts it as that browser running (outside request #1044). macOS sends a running copy of a browser the Dock click on its icon and every link another app opens in it, to the copy that started first, so while the person's own copy is not running, or started after it, the engine's copy gets them. macOS lets no other program change how it counts a running app, so the engine hands each on to the person's own copy instead (`ownBrowser`, `src/main/host/chrome/chromeEngine.ts`):
-
-- A page Chrome opens with no opener and with an address no page of its own asked to open (`fromOutside`), a web or file address, came from another app: it closes without running, the window it came out in goes back to the Dock, and the person's own copy opens the address.
-  A page's own new tab, such as a link it opens with a modifier key, also has no opener, but its page asked first (`Page.frameRequestedNavigation`, `Page.windowOpen`), and Chrome names no address until it runs, so it opens as the browser's second page ("Installed browser engines").
-- A new window Chrome opens with its new tab page and no opener is a Dock click while no window of its is open, as the kept profile's Chrome keeps running with none: it closes, and the person's own copy opens.
-- A window that comes out of the Dock while no page is opening and the host did not bring it out is a Dock click that showed Chrome's last window:
-  it goes back to the Dock,
-  and the person's own copy opens.
-  Only a window the engine saw in the Dock since the host last put it there can come out by a click (`src/main/host/chrome/chromeDock.ts`), so one that never got there hands nothing on.
-  The engine looks as it puts a window there, so a click just after a page opened counts too.
-  The engine checks every 300 ms (`DOCK_WATCH_MS`); a page's opening, which brings its window out until the host puts it back, holds the check until 1.5 s after it settles (`OPENING_QUIET_MS`).
-  A second page the core refuses brings its opener's window out too, so the host puts that back as it closes the page (`closeAndDock`).
-  Chrome reads a zoomed window, one that fills the screen's free area, as maximized even in the Dock, and so every window of a profile that kept a zoomed window's frame when it closed (outside request #1988).
-  Such a window is out only when Chrome takes an ask to maximize it,
-  which Chrome refuses for a window in the Dock and takes as no change for one on the screen (`isOut`),
-  so a zoomed window in the Dock never opens the person's own copy.
-  So a task's window a person brings out of the Dock themselves goes back too; the page stays in the task's Browser tab.
-- With Stage Manager on,
-  macOS answers a minimize and leaves a window that came out in its side strip,
-  reading `normal`,
-  whichever app asks and however (outside request #1554);
-  only a window made minimized,
-  or one whose app is hidden,
-  goes to the Dock.
-  So when a window has not reached the Dock 1 s after the host put it there (`LANDING_MS`),
-  the engine hides its Chrome once (`hideApp`,
-  through `osascript` and AppKit,
-  which asks the person for no permission),
-  and the next check's minimize lands.
-  Chrome stays hidden, which its pages and their pictures do not notice, until a Dock click, a second page or a passkey's window shows it again, so each later Dock click hands over once too.
-  It is never hidden while a passkey's window is out for the captain (`broughtOut`), since that window would go with it.
-  Where hiding fails, the window stays in the strip and a Dock click hands nothing on until it reaches the Dock, as when Stage Manager goes off.
-
-The person's own copy starts as a new instance of its app (`open -n -a`, `ownBrowserArguments` in `src/main/host/chrome/findChrome.ts`); when it is already running it takes the address from that instance through its own profile, and the new instance exits.
-A Dock click within 3 s of anything handed on is the same click's (`HANDED_MS`), so the person's copy opens once.
-The link's own request still reaches its site from the engine's copy before the engine hears of the page, with whatever that context holds for the site, since Chrome loads an address it was sent before it shows the page; the page itself never runs there.
-Windows and Linux send a link to the copy of the person's own profile, never to the engine's, so the engine hands on nothing there.
+The installed task browser has no desktop window and does not register with LaunchServices, so the person's own browser receives its Dock clicks and links as usual.
+The Dock probes opt into the windowed path to check handoffs and Stage Manager without using the person's browser (`chromeEngine.dock.test.ts`).
 
 ### Under the organization's policy
 
@@ -1979,6 +1953,8 @@ WebGL on the computer's card,
 and the captain's paste and copy reaching the computer's clipboard,
 each of ten quick copies included,
 with nothing left for a later paste.
+On a Mac, `chromeEngine.integration.test.ts` checks the operating system’s window and running-app lists.
+`chromeEngine.silentLaunch.integration.test.ts` checks the flags, environment and window commands a Mac sends its installed browser.
 `chromeEngine.ownBrowser.integration.test.ts`,
 a probe like them,
 holds on a Mac a task window that a person zoomed,

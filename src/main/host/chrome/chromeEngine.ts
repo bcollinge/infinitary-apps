@@ -15,7 +15,9 @@ import type {
   HostPageEvents,
   InstalledBrowser,
 } from "@core/host";
+import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
 import { processRoots } from "@core/placed/processRoots";
+import { quietCrash } from "@core/quietCrash";
 import { AskGrants, type ComputerClipboard, cookieUrl, type OwnClipboard } from "../pageProtocol";
 import { CdpPipe } from "./cdpPipe";
 import { chromeArguments, windowless } from "./chromeArguments";
@@ -32,8 +34,8 @@ import { CLIPBOARD_SITE, type ClipboardPage, ownClipboard } from "./ownClipboard
  * that runs the task, started once for every task browser there, with a
  * profile folder of the app's own and no first window, driven over its
  * private pipe. Each browser is a separate empty context of that Chrome,
- * with its own minimized window and the browser's connection guard as its
- * proxy, and goes with everything it holds when it closes; Chrome stops
+ * with the browser's connection guard as its proxy and no desktop window on
+ * Mac or Linux, and goes with everything it holds when it closes; Chrome stops
  * once no browser is open. The kept profile's Chrome is the exception: it
  * runs until the app quits or Remove all empties it.
  */
@@ -44,12 +46,7 @@ import { CLIPBOARD_SITE, type ClipboardPage, ownClipboard } from "./ownClipboard
  * view needs, since Chrome's own list is never in the page's pictures.
  */
 const MIN_CHROME_MAJOR = 135;
-/**
- * The oldest Chrome or Edge the engine drives on a Mac: the first version that
- * draws a window created minimized, as every task browser's window is. An
- * older one runs the page but answers no screenshot and streams no frame, so
- * the captain's view stays black and the crewmate sees nothing.
- */
+/** The oldest installed Chrome or Edge the engine drives headless on a Mac. */
 const MIN_MAC_CHROME_MAJOR = 156;
 
 function minimumChromeMajor(platform: NodeJS.Platform): number {
@@ -105,13 +102,7 @@ export class ChromeUnavailable extends Error {
   }
 }
 
-/**
- * What a page Chrome opened with no opener, for no ask of the host's,
- * brought from outside Chrome's pages (docs/task-browser.md, "The person's
- * own browser on a Mac"): a Dock click's new window (`reopen`), or a link
- * another app opened, whose address goes on to the person's own browser.
- * Anything else is no such page.
- */
+/** An external link or Dock reopen in the windowed mode exercised by the Dock probes. */
 export function fromOutside(url: string | undefined): { url?: string } | undefined {
   if (!url) return undefined;
   if (url === "chrome://newtab/" || url === "edge://newtab/") return {};
@@ -205,6 +196,26 @@ export async function removeCachesOutside(
 }
 
 /**
+ * The user agent the Chrome or Edge at `executable` on a Mac sends with a
+ * window, which a headless one swaps for one naming itself headless, that
+ * Google's sign-in refuses. None when its bundle names no version.
+ */
+async function macUserAgent(
+  executable: string,
+  browser: InstalledBrowser,
+): Promise<string | undefined> {
+  const plist = await readFile(join(dirname(dirname(executable)), "Info.plist"), "utf8").catch(
+    () => "",
+  );
+  const major = /<key>CFBundleShortVersionString<\/key>\s*<string>(\d+)\./.exec(plist)?.[1];
+  if (!major) return undefined;
+  // Chrome's own reduced form: the platform and minor version are frozen.
+  // i18n-exempt: a user agent sent to sites, never words shown to a person
+  const chrome = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  return browser === "edge" ? `${chrome} Edg/${major}.0.0.0` : chrome;
+}
+
+/**
  * Every permission a site may ask for, refused in each context, as the
  * built-in engine refuses them: Chrome would otherwise ask in its own
  * window, where nobody sees it.
@@ -285,13 +296,7 @@ export type ChromeEngineOptions = {
   policy?: () => Promise<InstalledBrowserPolicy>;
   /** How long a force-installed extension has to start; a test shortens it. */
   extensionsMs?: number;
-  /**
-   * On a Mac, the person's own copy of this browser, handed a link another
-   * app sent this browser's Chrome, or with no address a Dock click
-   * (docs/task-browser.md, "The person's own browser on a Mac"). macOS
-   * counts the app's Chrome as the person's running Chrome, and sends it what
-   * the person meant for their own.
-   */
+  /** The Dock probes opt into a windowed Mac browser by observing its handoff. */
   ownBrowser?: (url: string | undefined) => void;
   /**
    * With `ownBrowser`, hide one running app, by its process. While Stage
@@ -414,6 +419,9 @@ const OWN_PAGE = "about:blank#infinitary-own-";
 export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
   const browser = options.browser ?? "chrome";
   const name = browserNames[browser];
+  // Only the Dock probes supply a handoff callback for the old windowed mode.
+  const macHeadless = options.platform === "darwin" && !options.ownBrowser;
+  const withoutDesktop = macHeadless || windowless(options.platform);
   // Chrome on Linux hands an address no app claims to xdg-open too, and asks
   // about it all the same, so every such move is one its question holds.
   const claims = options.platform === "linux" ? () => true : (options.claims ?? (() => false));
@@ -488,23 +496,27 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     // A Chrome told to stop still holds the profile until it exits.
     await Promise.all([...exiting]);
     if (managed) await keepDownloadsIn(options.profileDir, keptDownloads());
+    const userAgent = macHeadless ? await macUserAgent(executable, browser) : undefined;
+    const program = quietCrash(executable, [
+      ...chromeArguments(options.profileDir, options.platform, proxy, browser),
+      ...(macHeadless ? ["--headless=new"] : []),
+      ...(userAgent ? [`--user-agent=${userAgent}`] : []),
+    ]);
+    const env = options.env();
     let child: ChildProcess;
     try {
-      child = spawn(
-        executable,
-        chromeArguments(options.profileDir, options.platform, proxy, browser),
-        {
-          // Chrome starts in its own folder, so nothing it starts that outlives
-          // it keeps the app's folder as its own.
-          cwd: dirname(executable),
-          // A windowless Chrome never learns where the desktop is either: its
-          // graphics libraries would still connect to it (Mesa asks it which card to use).
-          env: windowless(options.platform)
-            ? { ...options.env(), DISPLAY: undefined, WAYLAND_DISPLAY: undefined }
-            : options.env(),
-          stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
-        },
-      );
+      child = spawn(program.file, program.args, {
+        // Chrome starts in its own folder, so nothing it starts that outlives
+        // it keeps the app's folder as its own.
+        cwd: dirname(executable),
+        // On Linux the graphics libraries still connect to the desktop to find a graphics card.
+        env: windowless(options.platform)
+          ? { ...env, DISPLAY: undefined, WAYLAND_DISPLAY: undefined }
+          : macHeadless
+            ? { ...env, ...SILENT_LAUNCH_VARIABLES }
+            : env,
+        stdio: ["ignore", "ignore", "pipe", "pipe", "pipe"],
+      });
     } catch (error) {
       throw new ChromeUnavailable("would-not-start", String(error));
     }
@@ -786,12 +798,14 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     targetId: string,
     before: () => Promise<unknown>,
   ): Promise<void> => {
-    const windowId = await state.pipe
-      .send<{ windowId: number }>("Browser.getWindowForTarget", { targetId })
-      .then(
-        (answer) => answer.windowId,
-        () => undefined,
-      );
+    const windowId = withoutDesktop
+      ? undefined
+      : await state.pipe
+          .send<{ windowId: number }>("Browser.getWindowForTarget", { targetId })
+          .then(
+            (answer) => answer.windowId,
+            () => undefined,
+          );
     await before().catch(() => undefined);
     await state.pipe.send("Target.closeTarget", { targetId }).catch(() => undefined);
     if (windowId !== undefined && state.dock.keeps(windowId)) await state.dock.put(windowId);
@@ -1017,11 +1031,11 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
    * on no screen already, and there Chrome draws a minimized page's first
    * frame only sometimes, without which a press is lost and no picture comes.
    */
-  const hidden = windowless(options.platform) ? {} : { windowState: "minimized" };
+  const hidden = withoutDesktop ? {} : { windowState: "minimized" };
 
   /** Chrome's window for a page goes to the Dock: the page keeps drawing, nobody sees it there. */
   const minimize = async (state: Running, targetId: string): Promise<void> => {
-    if (windowless(options.platform)) return;
+    if (withoutDesktop) return;
     try {
       const { windowId } = await state.pipe.send<{ windowId: number }>(
         "Browser.getWindowForTarget",
@@ -1066,9 +1080,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
     targetId: string,
     sessionId: string,
   ): Pick<ChromePageInput, "showWindow"> =>
-    windowless(options.platform)
-      ? {}
-      : { showWindow: (shown) => showWindow(state, targetId, sessionId, shown) };
+    withoutDesktop ? {} : { showWindow: (shown) => showWindow(state, targetId, sessionId, shown) };
 
   const grantsOf = (state: Running, context: () => Context | undefined): AskGrants =>
     new AskGrants(async (permission, origin, granted) => {
@@ -1555,8 +1567,7 @@ export function createChromeEngine(options: ChromeEngineOptions): ChromeEngine {
           url: () => page?.page.url() ?? "",
           evaluate: (expression: string) =>
             page ? page.evaluate(expression) : Promise.resolve(null),
-          shown: async () =>
-            (await state.dock.isOut(await windowOf())) === true && !windowless(options.platform),
+          shown: async () => !withoutDesktop && (await state.dock.isOut(await windowOf())) === true,
           windowState: async () =>
             (
               await state.pipe.send<{ bounds: { windowState?: string } }>(

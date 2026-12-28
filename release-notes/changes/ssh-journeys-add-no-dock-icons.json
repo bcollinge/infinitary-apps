@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ssh-journeys-add-no-dock-icons",
+      "reason": "Internal: the tests' own SSH server passes the silent-launch variables of its run on to each session, so an app a journey starts there adds no Dock icon on a Mac; the product is unchanged."
+    }
+  ]
+}

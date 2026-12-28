@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "mac-task-browser-no-window",
+      "kind": "fix",
+      "title": "A crewmate's browser no longer adds items to your Mac's Dock",
+      "body": "On a Mac, a task's browser in Google Chrome or Microsoft Edge now runs with no window, so no untitled item collects in your Dock and it never takes your Dock clicks or links. Sites still see the installed browser's name. A passkey no longer works in a task's browser on a Mac, even while you have control: the site offers another way, such as a password or a code. Windows and Linux are unchanged.",
+      "area": "crewmates",
+      "noPicture": "The fix removes Dock items and windows, so there is nothing new to see.",
+      "docsSite": [
+        "the-crews-browser"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

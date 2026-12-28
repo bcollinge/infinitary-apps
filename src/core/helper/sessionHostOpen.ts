@@ -35,6 +35,7 @@ import {
 import { APP_TOOL_REQUESTS } from "../session/toolCrossing";
 import { bindTools } from "../session/tools";
 import { sameNames } from "../session/workRecovery";
+import { silentOpenLine, withSilentLaunch } from "../silentLaunch";
 import { withCommitName } from "../workspace/commitName";
 import { conversationHostedTools } from "./besideHosted";
 import { homeActionGate, homeCrewHooks } from "./homeActionGate";
@@ -191,7 +192,9 @@ export class SessionHostOpen {
       // closed, and only a failed factory.open below releases the personal
       // copy's reader.
       const commitName = await this.options.commitName?.(folders.work, held.task);
-      const instructions = `${spec.instructions}\n${sourceFacts}`;
+      // How this computer's own shell opens things, which the home cannot know.
+      const openLine = spec.fenced ? undefined : silentOpenLine();
+      const instructions = `${spec.instructions}\n${sourceFacts}${openLine ? `\n\n${openLine}` : ""}`;
       // This computer's own policy adds to what the home read for the task:
       // with personal resources off here, neither the kept copy nor this
       // user's own home folder is read (docs/managed-policy.md).
@@ -329,7 +332,7 @@ export class SessionHostOpen {
       // with this task's own key (docs/forge.md, "Crew git through the app").
       const baseShell = spec.fenced
         ? (appShell ?? granted?.shell)
-        : withTaskGitKey(appShell ?? granted?.shell, held.task);
+        : withSilentLaunch(withTaskGitKey(appShell ?? granted?.shell, held.task));
       const sessionSpec: SessionSpec = {
         machine: LOCAL_MACHINE_ID,
         owner: held.task,

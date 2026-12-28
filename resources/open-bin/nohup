@@ -1,0 +1,8 @@
+#!/bin/sh
+# The `nohup` on a Mac crewmate's search path (docs/silent-launches.md, "Crash
+# messages"). The real one gives a program back the crash ports its session's
+# launcher cleared, so the launcher runs again after it.
+for quiet in "${0%/*}/../load-bin/infinitary-quiet-crash" "${0%/*}/../../vendor/load-bin/infinitary-quiet-crash"; do
+  [ $# -gt 0 ] && "$quiet" /usr/bin/true 2>/dev/null && exec /usr/bin/nohup "$quiet" "$@"
+done
+exec /usr/bin/nohup "$@"

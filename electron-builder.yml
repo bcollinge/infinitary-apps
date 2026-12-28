@@ -93,7 +93,7 @@ extraResources:
     to: licenses/pdfjs-LICENSE.txt
   - from: vendor/load-bin
     to: load-bin
-    filter: [infinitary-load-supervisor, infinitary-fseventsd-restart, infinitary-folder-watch, infinitary-keeper]
+    filter: [infinitary-load-supervisor, infinitary-fseventsd-restart, infinitary-folder-watch, infinitary-keeper, infinitary-quiet-crash]
   # The speech detector a call uses to close a quiet session and reopen it
   # on speech (docs/live-voice.md, "A quiet call"), with its MIT license.
   - from: resources/silero-vad
@@ -133,6 +133,11 @@ extraResources:
   # universal merge takes it as it is.
   - from: vendor/git-bin
     to: git-bin
+  # The `open` and `nohup` a Mac crewmate's shell finds first, shell scripts
+  # that keep Dock icons and crash messages off the screen
+  # (docs/silent-launches.md).
+  - from: resources/open-bin
+    to: open-bin
   # The computer app's built-in Tailscale helper (INF-9620 part 1): Go program
   # on tsnet built by scripts/build-tailscale.ts, shipped outside app.asar
   # beside bundled git and signed with the app.

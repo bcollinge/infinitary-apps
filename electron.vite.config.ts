@@ -7,6 +7,7 @@ import {
   buildFolderWatchHelper,
   buildFseventsdRestartHelper,
   buildLoadSupervisor,
+  buildQuietCrashLauncher,
   buildTaskKeeper,
 } from "./scripts/build-load-supervisor";
 import { BUNDLED_PACKAGES, bundledPackagesPlugin } from "./scripts/bundled-packages";
@@ -134,6 +135,7 @@ export default defineConfig({
           buildLoadSupervisor();
           buildFseventsdRestartHelper();
           buildFolderWatchHelper();
+          buildQuietCrashLauncher();
           buildTaskKeeper();
         },
       },

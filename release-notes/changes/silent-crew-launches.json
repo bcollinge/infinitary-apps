@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "silent-crew-launches",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Apps your crewmates start stay out of your Mac's Dock",
+      "body": "On a Mac, apps and browsers a crewmate starts to test or take pictures no longer add Dock icons or take focus. What you open yourself behaves as before, and a crewmate can still show you something you ask to see. A command that goes around this, such as one that runs another computer or a system service, is not covered, and nor is Infinitary's own task browser.",
+      "noPicture": "Nothing new is drawn; icons that used to appear in the Dock no longer do.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -20,7 +20,9 @@ import { hostEnv } from "../hostEnv";
 import type { AppPaths } from "../paths";
 import { processRoots } from "../placed/processRoots";
 import { projectFolderChanges } from "../projectFiles/readFolder";
+import { quietCrash } from "../quietCrash";
 import { removeUnlocking, renameUnlocking } from "../removePastRefusals";
+import { silentEnvironment } from "../silentLaunch";
 import { atUtilityQos } from "../utilityQos";
 import {
   defaultBranchName,
@@ -324,14 +326,15 @@ export class WorkspaceService {
     } catch (caught) {
       return { outcome: "failed", ms: Date.now() - started, error: installError(caught) };
     }
-    const env: NodeJS.ProcessEnv = {
+    // A package's install script may start an app.
+    const env = silentEnvironment({
       ...hostEnv({ CI: "true" }),
       ...(this.options.searchPath ? { PATH: this.options.searchPath } : {}),
       // Corepack 0.26 through 0.31 (Node 22.14 ships 0.31) writes
       // `packageManager` into a package.json that lacks it, an edit to the
       // task's branch; a corepack-enabled pnpm runs through corepack too.
       COREPACK_ENABLE_AUTO_PIN: "0",
-    };
+    });
     const pnpm: PnpmCommand | null = this.options.pnpm
       ? [this.options.pnpm]
       : await pnpmCommand(env);
@@ -360,7 +363,8 @@ export class WorkspaceService {
     const [file, ...words] = pnpm;
     // An install links thousands of files and may build native modules:
     // below the UI, with everything it starts (../utilityQos.ts).
-    const command = atUtilityQos(file, [...words, ...args]);
+    const qos = atUtilityQos(file, [...words, ...args]);
+    const command = quietCrash(qos.file, qos.args);
     const install = execFileAsync(command.file, command.args, {
       cwd,
       timeout: this.options.installTimeoutMs ?? INSTALL_TIMEOUT_MS,

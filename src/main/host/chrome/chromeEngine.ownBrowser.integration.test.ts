@@ -131,10 +131,10 @@ describe.skipIf(!chrome)("the person's own browser, never a task browser's Chrom
       const dir = scratchDir("chrome-engine-");
       // A person zooms a task window out of the Dock; Chrome keeps its frame
       // in the profile as the window closes.
-      const before = engine(dir, { kept: true });
+      const before = engine(dir, { kept: true }, undefined, () => {});
       const first = await before.open((await opening()).open);
       const zoomed = before.pages()[0];
-      await zoomed?.undock();
+      await first.showWindow?.(true);
       await until(async () => (await zoomed?.windowState()) === "normal" || undefined);
       await zoomed?.zoom();
       await until(async () => (await zoomed?.windowState()) === "maximized" || undefined);

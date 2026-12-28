@@ -57,6 +57,7 @@ import type { PersistentSelection } from "../session/session";
 import { LOCAL_MACHINE_ID, type ModelSession, type SessionEvent } from "../session/session";
 import { wrapToolSlots } from "../session/toolCrossing";
 import type { SecretUsesElsewhere } from "../session/tools";
+import { withSilentLaunch } from "../silentLaunch";
 import {
   queryTasksAsync,
   type TaskQueryInput,
@@ -556,7 +557,7 @@ export class CrewToolHooks {
     }
     // Its git reaches a code host only through the app's endpoint, with this
     // task's own key (docs/forge.md, "Crew git through the app").
-    shell = withTaskGitKey(shell, taskId);
+    shell = withSilentLaunch(withTaskGitKey(shell, taskId));
     return commitName ? withCommitName(shell, await commitName(spec.cwd, taskId)) : shell;
   }
 

@@ -65,6 +65,12 @@ export function buildFseventsdRestartHelper(): void {
   buildNative("scripts/fseventsd-restart.c", "infinitary-fseventsd-restart", true);
 }
 
+/** The launcher that keeps a crew program's crash off the screen, Mac only. */
+export function buildQuietCrashLauncher(): void {
+  if (process.platform !== "darwin") return;
+  buildNative("scripts/quiet-crash.c", "infinitary-quiet-crash", true);
+}
+
 /**
  * The program a Mac's folder watches go through (scripts/folder-watch.c). It
  * ships in `load-bin` beside the others, signed as they are.
