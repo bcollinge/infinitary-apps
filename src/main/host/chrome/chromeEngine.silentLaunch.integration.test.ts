@@ -4,6 +4,7 @@ import type { HostBrowserOpen } from "@core/host";
 import { SILENT_LAUNCH_VARIABLES } from "@core/hostEnv";
 import { configureQuietCrash } from "@core/quietCrash";
 import { afterEach, describe, expect, it } from "vitest";
+import { NO_CLIPBOARD } from "../../../../tests/helpers/chromeEngineSite";
 import { writeNodeStandIn } from "../../../../tests/helpers/nodeStandIn";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { type ChromeEngine, createChromeEngine } from "./chromeEngine";
@@ -102,13 +103,7 @@ async function windowsAsked(env: NodeJS.ProcessEnv) {
     profileDir: join(dir, "profile"),
     downloadsDir: join(dir, "downloads"),
     env: () => env,
-    // No page here pastes or copies.
-    clipboard: {
-      readText: () => "",
-      keep: () => undefined,
-      clear: () => undefined,
-      empty: () => true,
-    },
+    clipboard: NO_CLIPBOARD,
     log: () => undefined,
   });
   engines.push(engine);

@@ -118,6 +118,7 @@ export const PROBES = [
     paths: [
       ".github/workflows/release.yml",
       "packaging/",
+      "scripts/gh-patience.sh",
       "scripts/publish-release-asset.sh",
       "scripts/publish-tap.sh",
       "scripts/mark-mac-installation.mjs",
@@ -259,12 +260,15 @@ export const PROBES = [
     why: "the installed Google Chrome as the task browser's second engine, which updates itself",
     files: [
       "src/main/host/chrome/chromeEngine.integration.test.ts",
+      "src/main/host/chrome/chromeEngine.linuxDesktop.integration.test.ts",
+      "src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts",
       "src/main/host/chrome/chromeEngine.profiles.integration.test.ts",
       "src/main/host/chrome/chromeReach.integration.test.ts",
       "src/main/host/chrome/installedBrowserPolicy.integration.test.ts",
     ],
     paths: [
       "src/main/host/chrome/",
+      "src/main/host/pageDocument.ts",
       "src/main/host/pageProtocol.ts",
       "src/core/browser/connectionGuard.ts",
       "tests/helpers/chromeEngineSite.ts",

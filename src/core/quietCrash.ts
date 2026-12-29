@@ -1,8 +1,8 @@
 import { type ChildProcess, execFile } from "node:child_process";
 import { constants } from "node:os";
-import { join } from "node:path";
 import type { Readable } from "node:stream";
 import { hostEnv } from "./hostEnv";
+import { loadBinProgram } from "./loadBin";
 import { hostPlatform } from "./platform";
 import type { BundledGitApp } from "./workspace/bundledGit";
 
@@ -68,13 +68,6 @@ export async function refusedStart(child: ChildProcess): Promise<{ code: string 
   return { code: name ?? "UNKNOWN" };
 }
 
-/** This build's own launcher: beside the archive in an installed app, in the checkout's vendor/ otherwise. */
-function launcherPath(app: BundledGitApp): string {
-  return app.packaged
-    ? join(app.resourcesDir, "load-bin", "infinitary-quiet-crash")
-    : join(app.appDir, "vendor", "load-bin", "infinitary-quiet-crash");
-}
-
 /** Whether the launcher runs a program here. */
 function launcherRuns(program: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -94,7 +87,7 @@ export async function adoptQuietCrash(
 ): Promise<void> {
   configureQuietCrash(undefined);
   if (hostPlatform() !== "darwin") return;
-  const program = launcherPath(app);
+  const program = loadBinProgram(app, "infinitary-quiet-crash");
   if (!(await runs(program).catch(() => false))) {
     console.warn(
       "[host-env] quiet crashes: off, the launcher did not run; a crash in a crew session can show macOS's message",
